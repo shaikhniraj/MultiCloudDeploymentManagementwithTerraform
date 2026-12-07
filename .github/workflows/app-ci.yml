@@ -1,0 +1,70 @@
+# The name shown in the "Actions" tab on GitHub.
+name: app-ci
+
+# WHEN the workflow runs (the trigger).
+on:
+  # Run on every push to the main branch (i.e. after a merge).
+  push:
+    branches: [main]
+  # Run on every pull request, so a change is checked BEFORE it is merged.
+  pull_request:
+
+# Least privilege: the token this workflow gets can only READ the repo.
+# If a step is compromised, it cannot write to the repo or its settings.
+permissions:
+  contents: read
+
+# A workflow is made of jobs. Each job runs on its own fresh virtual machine.
+jobs:
+  # The job id (used internally). This job tests the three Python services.
+  test-python:
+    # Display name in the UI; ${{ matrix.service }} is replaced for each run,
+    # e.g. "test (catalog-service)".
+    name: test (${{ matrix.service }})
+
+    # The type of VM: a clean, empty Ubuntu Linux machine.
+    runs-on: ubuntu-latest
+
+    # A matrix runs this one job several times in parallel, once per value.
+    strategy:
+      # If one service fails, let the others finish so we see ALL failures.
+      fail-fast: false
+      matrix:
+        # Three values = three parallel jobs. Add a service here to test it too.
+        service: [catalog-service, orders-service, order-worker]
+
+    # Defaults applied to every "run:" step below.
+    defaults:
+      run:
+        # Start each command inside the service's folder, like the "cd" you did
+        # in your terminal. Without this, pip would not find requirements-dev.txt.
+        working-directory: services/${{ matrix.service }}
+
+    # The ordered list of things the job does.
+    steps:
+      # Copy this repository's code onto the VM. Without it the VM is empty.
+      # "uses:" runs a ready-made action published by someone else.
+      - uses: actions/checkout@v4
+
+      # Install Python on the VM.
+      - uses: actions/setup-python@v5
+        # "with:" passes settings (inputs) to the action.
+        with:
+          # Same version as the Docker images (python:3.12-slim).
+          python-version: "3.12"
+          # Save downloaded packages between runs so later runs are faster.
+          cache: pip
+          # The cache is refreshed whenever either of these files changes.
+          # The "|" lets us write several lines as one value.
+          cache-dependency-path: |
+            services/${{ matrix.service }}/requirements.txt
+            services/${{ matrix.service }}/requirements-dev.txt
+
+      # "run:" executes a shell command on the VM.
+      - name: Install dependencies
+        # Same command you ran locally. Includes requirements.txt through "-r".
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        # Exit code 0 = pass (green); non-zero = fail (red) and the job stops.
+        run: python -m pytest -q
