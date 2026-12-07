@@ -1,0 +1,164 @@
+# CloudCart on your laptop: the same containers that run on EKS / AKS / GKE.
+#   docker compose up --build -d     -> http://localhost:8080
+# Start order mirrors Kubernetes: databases -> migration jobs -> services -> router.
+
+name: cloudcart
+
+x-python-service: &python-service
+  restart: unless-stopped
+  environment: &common-env
+    LOG_LEVEL: INFO
+    APP_VERSION: 0.1.0
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+x-healthcheck: &http-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+  interval: 5s
+  timeout: 3s
+  retries: 12
+
+services:
+  # ---------- data ----------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cloudcart
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local_pw}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_local_pw}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:-orders_local_pw}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./local/postgres-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cloudcart"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - natsdata:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # ---------- one-off migration jobs (Helm pre-upgrade hook Jobs in Kubernetes) ----------
+  catalog-migrate:
+    build: ./services/catalog-service
+    image: cloudcart/catalog-service:local
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://catalog_svc:${CATALOG_DB_PASSWORD:-catalog_local_pw}@postgres:5432/cloudcart
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  orders-migrate:
+    build: ./services/orders-service
+    image: cloudcart/orders-service:local
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_DB_PASSWORD:-orders_local_pw}@postgres:5432/cloudcart
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # ---------- application ----------
+  catalog-service:
+    <<: *python-service
+    build: ./services/catalog-service
+    image: cloudcart/catalog-service:local
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+psycopg://catalog_svc:${CATALOG_DB_PASSWORD:-catalog_local_pw}@postgres:5432/cloudcart
+      REDIS_URL: redis://redis:6379/0
+      CACHE_TTL_SECONDS: 60
+    healthcheck: *http-healthcheck
+    depends_on:
+      catalog-migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  orders-service:
+    <<: *python-service
+    build: ./services/orders-service
+    image: cloudcart/orders-service:local
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_DB_PASSWORD:-orders_local_pw}@postgres:5432/cloudcart
+      CATALOG_URL: http://catalog-service:8000
+      NATS_URL: nats://nats:4222
+      CLOUD_NAME: local
+      CLOUD_REGION: docker-compose
+      READ_ONLY: ${READ_ONLY:-false}
+    healthcheck: *http-healthcheck
+    depends_on:
+      orders-migrate: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+      catalog-service: { condition: service_healthy }
+
+  order-worker:
+    <<: *python-service
+    build: ./services/order-worker
+    image: cloudcart/order-worker:local
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_DB_PASSWORD:-orders_local_pw}@postgres:5432/cloudcart
+      NATS_URL: nats://nats:4222
+      FAIL_RATE: ${WORKER_FAIL_RATE:-0}
+    depends_on:
+      orders-migrate: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+
+  web:
+    build: ./services/web
+    image: cloudcart/web:local
+    restart: unless-stopped
+
+  # ---------- edge ----------
+  traefik:
+    image: traefik:v3.3
+    restart: unless-stopped
+    command:
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --api.dashboard=true
+      - --api.insecure=true
+      - --ping=true
+      - --accesslog=true
+      - --accesslog.format=json
+      - --metrics.prometheus=true
+    ports:
+      - "8080:80"     # the shop
+      - "8081:8080"   # Traefik dashboard
+    volumes:
+      - ./local/traefik.yml:/etc/traefik/dynamic.yml:ro
+    depends_on:
+      catalog-service: { condition: service_healthy }
+      orders-service: { condition: service_healthy }
+      web: { condition: service_started }
+
+  # ---------- observability ----------
+  jaeger:
+    image: jaegertracing/jaeger:2.5.0
+    restart: unless-stopped
+    ports:
+      - "16686:16686" # trace viewer UI
+
+volumes:
+  pgdata:
+  natsdata:

@@ -1,0 +1,30 @@
+# Multi-stage build: dependencies are installed once, tests run in their own stage,
+# and the final image has no build tools and runs as a non-root user.
+FROM python:3.12-slim AS base
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /app
+
+FROM base AS deps
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+# docker build --target test .   -> runs the unit tests
+FROM deps AS test
+COPY requirements-dev.txt .
+RUN pip install -r requirements-dev.txt
+COPY . .
+RUN pytest -q
+
+FROM base AS runtime
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+COPY --from=deps /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+COPY worker ./worker
+USER 10001
+EXPOSE 9100
+CMD ["python", "-m", "worker.main"]

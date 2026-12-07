@@ -1,0 +1,19 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+media/dr-video/build/
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Kept out of the public repo
+media/
+Capstone_*.docx
+*.tfvars
+!*.tfvars.example
+.env.*
+!.env.example

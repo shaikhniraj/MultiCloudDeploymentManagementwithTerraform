@@ -1,0 +1,34 @@
+# Traefik routing for local runs. The Kubernetes version uses Gateway API HTTPRoutes with the same paths.
+http:
+  routers:
+    catalog:
+      rule: "PathPrefix(`/api/products`)"
+      service: catalog
+      middlewares: [api-ratelimit]
+    orders:
+      rule: "PathPrefix(`/api/orders`) || Path(`/api/info`)"
+      service: orders
+      middlewares: [api-ratelimit]
+    web:
+      rule: "PathPrefix(`/`)"
+      service: web
+      priority: 1
+
+  middlewares:
+    api-ratelimit:
+      rateLimit:
+        average: 50
+        burst: 100
+
+  services:
+    catalog:
+      loadBalancer:
+        servers: [{ url: "http://catalog-service:8000" }]
+        healthCheck: { path: /readyz, interval: 5s, timeout: 3s }
+    orders:
+      loadBalancer:
+        servers: [{ url: "http://orders-service:8000" }]
+        healthCheck: { path: /readyz, interval: 5s, timeout: 3s }
+    web:
+      loadBalancer:
+        servers: [{ url: "http://web:8080" }]
