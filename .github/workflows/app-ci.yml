@@ -85,3 +85,17 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build    
+  docker-build:
+    name: docker (${{ matrix.service}})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [catalog-service, orders-service, order-worker, web]
+    steps:
+      - uses: actions/checkout@v7
+      
+      # Build the image from the services Dockerfile.cancel-timeout-minutes: 
+      - name: Build Docker image
+        run: docker build -t cloudcart/${{ matrix.service }}:${{ github.sha }} servces/${{ matrix.service }}
+        
