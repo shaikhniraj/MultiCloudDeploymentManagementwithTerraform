@@ -97,5 +97,4 @@ jobs:
       
       # Build the image from the services Dockerfile.cancel-timeout-minutes: 
       - name: Build Docker image
-        run: docker build -t cloudcart/${{ matrix.service }}:${{ github.sha }} servces/${{ matrix.service }}
-        
+        run: docker build -t cloudcart/${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
