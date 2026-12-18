@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: serve it with nginx running as a non-root user (no Node in the final image).
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080
