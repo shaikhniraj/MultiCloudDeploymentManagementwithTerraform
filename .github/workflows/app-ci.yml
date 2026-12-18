@@ -68,3 +68,20 @@ jobs:
       - name: Run tests
         # Exit code 0 = pass (green); non-zero = fail (red) and the job stops.
         run: python -m pytest -q
+  build-web: 
+    name: build (web)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with: 
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: services/web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build    
