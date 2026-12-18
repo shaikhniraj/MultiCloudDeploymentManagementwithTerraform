@@ -1,0 +1,71 @@
+# ConfigMap: non-secret files. This script creates one login and schema per service.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  10-init.sh: |
+    #!/bin/sh
+    set -eu
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+      -v catalog_pw="$CATALOG_DB_PASSWORD" -v orders_pw="$ORDERS_DB_PASSWORD" <<'SQL'
+    CREATE ROLE catalog_svc LOGIN PASSWORD :'catalog_pw';
+    CREATE ROLE orders_svc  LOGIN PASSWORD :'orders_pw';
+    CREATE SCHEMA catalog AUTHORIZATION catalog_svc;
+    CREATE SCHEMA orders  AUTHORIZATION orders_svc;
+    REVOKE ALL ON SCHEMA public FROM PUBLIC;
+    SQL
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1                  # only one database
+  strategy:
+    type: Recreate             # stop the old pod before starting a new one
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_DB
+              value: cloudcart
+            - name: POSTGRES_USER
+              value: postgres
+          envFrom:             # load every key of the Secret as a variable
+            - secretRef:
+                name: cloudcart-db
+          ports:
+            - containerPort: 5432
+          readinessProbe:      # ready only when the database accepts connections
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "cloudcart"]
+          volumeMounts:
+            - name: init       # scripts here run on first start
+              mountPath: /docker-entrypoint-initdb.d
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+        - name: data
+          emptyDir: {}         # temporary: data is lost if the pod is deleted
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432

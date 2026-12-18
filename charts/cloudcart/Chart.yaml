@@ -1,0 +1,7 @@
+apiVersion: v2  # chart format used by helm 3 and later
+name: cloudcart # chart name (must be lowercase)
+description: Cloudcart online store
+type: application # chart type (must be "application" or "library") something you install
+version: 0.1.0 # version of chart itself
+appVersion: 0.1.0 # version of the application being deployed
+ 

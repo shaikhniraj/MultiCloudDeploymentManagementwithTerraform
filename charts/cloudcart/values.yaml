@@ -1,0 +1,12 @@
+# Where the images are stored.
+registry: ghcr.io/shaikhniraj
+# Which build to run: the commit ID that CI used to tag the images.
+tag: 86e8634f225377af3c7d8527aead31be47d48ba2 
+web:
+  replicas: 2 # number of copies running
+
+  # Database passwords. Keep these EMPTY here; they are passed in at install time.
+secrets:
+  postgresPassword: ""
+  catalogDbPassword: ""
+  ordersDbPassword: ""
