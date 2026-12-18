@@ -54,3 +54,37 @@ resource "aws_s3_bucket_public_access_block" "state" {
 output "state_bucket" {
     value = aws_s3_bucket.state.bucket
 }
+
+
+variable "alert_email" { 
+    type = string
+    description = "Email address that receives budget alerts"
+}
+
+resource "aws_budgets_budget" "monthly" {
+  name = "cloudcart-monthly"
+  budget_type = "COST"
+  limit_amount = "5"
+  limit_unit = "USD"
+  time_unit = "MONTHLY"
+
+#Email when budget exceeds 80% of the limit
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.alert_email]
+  }
+
+  # Email when FORECAST spend is predicted to pass 100% ($5).
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.alert_email]
+  }
+}
+
+
