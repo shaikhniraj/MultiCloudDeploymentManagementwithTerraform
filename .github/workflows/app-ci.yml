@@ -1,74 +1,47 @@
-# The name shown in the "Actions" tab on GitHub.
+# Name shown in the "Actions" tab on GitHub.
 name: app-ci
 
-# WHEN the workflow runs (the trigger).
+# WHEN the workflow runs.
 on:
-  # Run on every push to the main branch (i.e. after a merge).
+  # After a merge (a push) to main.
   push:
     branches: [main]
-  # Run on every pull request, so a change is checked BEFORE it is merged.
+  # On every pull request, so changes are checked BEFORE merging.
   pull_request:
 
-# Least privilege: the token this workflow gets can only READ the repo.
-# If a step is compromised, it cannot write to the repo or its settings.
+# Default for all jobs: the automatic token may only READ the code.
 permissions:
   contents: read
 
-# A workflow is made of jobs. Each job runs on its own fresh virtual machine.
+# Each job runs on its own fresh virtual machine.
 jobs:
-  # The job id (used internally). This job tests the three Python services.
+  # ---------- Job 1: test the Python services ----------
   test-python:
-    # Display name in the UI; ${{ matrix.service }} is replaced for each run,
-    # e.g. "test (catalog-service)".
-    name: test (${{ matrix.service }})
-
-    # The type of VM: a clean, empty Ubuntu Linux machine.
-    runs-on: ubuntu-latest
-
-    # A matrix runs this one job several times in parallel, once per value.
+    name: test (${{ matrix.service }})          # label in the UI
+    runs-on: ubuntu-latest                      # type of machine
     strategy:
-      # If one service fails, let the others finish so we see ALL failures.
-      fail-fast: false
+      fail-fast: false                          # one failure doesn't cancel the others
       matrix:
-        # Three values = three parallel jobs. Add a service here to test it too.
-        service: [catalog-service, orders-service, order-worker]
-
-    # Defaults applied to every "run:" step below.
+        service: [catalog-service, orders-service, order-worker]   # 3 parallel copies
     defaults:
       run:
-        # Start each command inside the service's folder, like the "cd" you did
-        # in your terminal. Without this, pip would not find requirements-dev.txt.
-        working-directory: services/${{ matrix.service }}
-
-    # The ordered list of things the job does.
+        working-directory: services/${{ matrix.service }}   # "cd" for every run step
     steps:
-      # Copy this repository's code onto the VM. Without it the VM is empty.
-      # "uses:" runs a ready-made action published by someone else.
-      - uses: actions/checkout@v7
-
-      # Install Python on the VM.
-      - uses: actions/setup-python@v7
-        # "with:" passes settings (inputs) to the action.
-        with:
-          # Same version as the Docker images (python:3.12-slim).
-          python-version: "3.12"
-          # Save downloaded packages between runs so later runs are faster.
-          cache: pip
-          # The cache is refreshed whenever either of these files changes.
-          # The "|" lets us write several lines as one value.
-          cache-dependency-path: |
+      - uses: actions/checkout@v7               # download the repo onto the machine
+      - uses: actions/setup-python@v7           # install Python
+        with:                                   # settings for that action
+          python-version: "3.12"                # same as the Docker images
+          cache: pip                            # reuse downloads between runs
+          cache-dependency-path: |              # refresh cache when these change
             services/${{ matrix.service }}/requirements.txt
             services/${{ matrix.service }}/requirements-dev.txt
-
-      # "run:" executes a shell command on the VM.
       - name: Install dependencies
-        # Same command you ran locally. Includes requirements.txt through "-r".
         run: pip install -r requirements-dev.txt
-
       - name: Run tests
-        # Exit code 0 = pass (green); non-zero = fail (red) and the job stops.
-        run: python -m pytest -q
-  build-web: 
+        run: python -m pytest -q                # -q = short output; failure turns the job red
+
+  # ---------- Job 2: build the React website ----------
+  build-web:
     name: build (web)
     runs-on: ubuntu-latest
     defaults:
@@ -76,25 +49,64 @@ jobs:
         working-directory: services/web
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: 
-          node-version: "22"
-          cache: npm
+      - uses: actions/setup-node@v7             # install Node.js
+        with:
+          node-version: "22"                    # same as the Dockerfile
+          cache: npm                            # reuse downloads
           cache-dependency-path: services/web/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci                             # exact versions from the lockfile
       - name: Build
-        run: npm run build    
+        run: npm run build                      # type-check, then build
+
+  # ---------- Job 3: build, scan, list and publish the images ----------
   docker-build:
-    name: docker (${{ matrix.service}})
+    name: docker (${{ matrix.service }})
     runs-on: ubuntu-latest
+    permissions:                                # replaces the default for THIS job only
+      contents: read                            # read the code
+      packages: write                           # upload images to GitHub's registry
     strategy:
       fail-fast: false
       matrix:
         service: [catalog-service, orders-service, order-worker, web]
+    env:                                        # variables usable by all steps below
+      IMAGE: ghcr.io/shaikhniraj/cloudcart-${{ matrix.service }}   # registry/owner/image
     steps:
       - uses: actions/checkout@v7
-      
-      # Build the image from the services Dockerfile.cancel-timeout-minutes: 
-      - name: Build Docker image
-        run: docker build -t cloudcart/${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
+
+      - name: Build image
+        # -t names (tags) the image with the commit ID; the last part is the folder to build.
+        run: docker build -t $IMAGE:${{ github.sha }} services/${{ matrix.service }}
+
+      - name: Scan with Trivy                   # look for known security holes
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}   # which image to scan
+          severity: CRITICAL                    # only the most serious
+          ignore-unfixed: true                  # skip ones with no fix yet
+          exit-code: "1"                        # fail the job if any are found
+
+      - name: Create SBOM                       # list every package inside the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          format: cyclonedx                     # a standard SBOM format
+          output: sbom-${{ matrix.service }}.json         # file to write
+
+      - uses: actions/upload-artifact@v7        # keep that file so it can be downloaded
+        with:
+          name: sbom-${{ matrix.service }}
+          path: sbom-${{ matrix.service }}.json
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'         # only after a merge, not on pull requests
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io                     # GitHub's container registry
+          username: ${{ github.actor }}         # whoever triggered the run
+          password: ${{ secrets.GITHUB_TOKEN }} # temporary token GitHub creates for the run
+
+      - name: Push image
+        if: github.event_name == 'push'
+        run: docker push $IMAGE:${{ github.sha }}          # upload the image
