@@ -1,0 +1,35 @@
+# One-off Jobs that create the database tables, one per service.
+{{- range $service := list "catalog" "orders" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $service }}-migrate
+  annotations:
+    # Run after the first install (the database must exist), and before each upgrade.
+    "helm.sh/hook": post-install,pre-upgrade
+    # Delete the old Job before creating a new one, so that the Job can be re-run.
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 5 # retry up to 5 times if the Job fails
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # same user as in the Dockerfile
+      initContainers:    # runs first: wait until the database answers
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          command: ["sh", "-c", "until pg_isready -h postgres -U postgres; do sleep 2; done"]
+      containers:
+        - name: migrate
+          image: "{{ $.Values.registry }}/cloudcart-{{ $service }}-service:{{ $.Values.tag }}"
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: cloudcart-db
+                  key: {{ upper $service }}_DATABASE_URL
+{{- end }}
