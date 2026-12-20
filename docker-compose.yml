@@ -2,74 +2,74 @@
 #   docker compose up --build -d     -> http://localhost:8080
 # Start order mirrors Kubernetes: databases -> migration jobs -> services -> router.
 
-name: cloudcart
+name: cloudcart                          # project name, used as a prefix for containers and volumes
 
-x-python-service: &python-service
-  restart: unless-stopped
-  environment: &common-env
-    LOG_LEVEL: INFO
-    APP_VERSION: 0.1.0
-    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+x-python-service: &python-service        # reusable block of settings for the Python services
+  restart: unless-stopped                # restart after a crash, unless you stop it yourself
+  environment: &common-env               # reusable environment variables
+    LOG_LEVEL: INFO                      # how much detail to log
+    APP_VERSION: 0.1.0                   # version of the app
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318   # where traces are sent
 
-x-healthcheck: &http-healthcheck
-  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
-  interval: 5s
-  timeout: 3s
-  retries: 12
+x-healthcheck: &http-healthcheck         # reusable health check for the web APIs
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]   # call /readyz; an error means not ready
+  interval: 5s                           # check every 5 seconds
+  timeout: 3s                            # a check fails if it takes longer than this
+  retries: 12                            # failures in a row before it is marked unhealthy
 
-services:
+services:                                # each entry below is one container
   # ---------- data ----------
-  postgres:
-    image: postgres:16-alpine
+  postgres:                              # main database
+    image: postgres:16-alpine            # ready-made PostgreSQL 16 image
     restart: unless-stopped
     environment:
-      POSTGRES_DB: cloudcart
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local_pw}
-      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_local_pw}
-      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:-orders_local_pw}
+      POSTGRES_DB: cloudcart             # database created on first start
+      POSTGRES_USER: postgres            # database admin user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local_pw}       # from your environment, else a local-only default
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_local_pw}    # password for the catalog user
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:-orders_local_pw}       # password for the orders user
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./local/postgres-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - pgdata:/var/lib/postgresql/data  # keep data when the container is recreated
+      - ./local/postgres-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro   # setup script run on first start, read-only
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d cloudcart"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cloudcart"]   # is the database accepting connections?
       interval: 3s
       timeout: 3s
       retries: 20
 
-  redis:
+  redis:                                 # cache for the product catalogue
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]   # no saving to disk, 64 MB limit, drop least recently used
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "ping"] # Redis replies PONG when it is working
       interval: 3s
       timeout: 3s
       retries: 20
 
-  nats:
+  nats:                                  # message queue between orders and the worker
     image: nats:2.10-alpine
     restart: unless-stopped
-    command: ["-js", "-sd", "/data", "-m", "8222"]
+    command: ["-js", "-sd", "/data", "-m", "8222"]   # turn on JetStream, store in /data, monitoring on port 8222
     volumes:
-      - natsdata:/data
+      - natsdata:/data                   # keep queued messages
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]   # is JetStream healthy?
       interval: 3s
       timeout: 3s
       retries: 20
 
   # ---------- one-off migration jobs (Helm pre-upgrade hook Jobs in Kubernetes) ----------
-  catalog-migrate:
-    build: ./services/catalog-service
-    image: cloudcart/catalog-service:local
-    command: ["alembic", "upgrade", "head"]
+  catalog-migrate:                       # creates the catalog tables, then exits
+    build: ./services/catalog-service    # folder with the Dockerfile
+    image: cloudcart/catalog-service:local   # name given to the built image
+    command: ["alembic", "upgrade", "head"]  # apply all database migrations
     environment:
-      DATABASE_URL: postgresql+psycopg://catalog_svc:${CATALOG_DB_PASSWORD:-catalog_local_pw}@postgres:5432/cloudcart
+      DATABASE_URL: postgresql+psycopg://catalog_svc:${CATALOG_DB_PASSWORD:-catalog_local_pw}@postgres:5432/cloudcart   # how to reach the database
     depends_on:
-      postgres: { condition: service_healthy }
+      postgres: { condition: service_healthy }   # wait for the database
 
-  orders-migrate:
+  orders-migrate:                        # same, for the orders tables
     build: ./services/orders-service
     image: cloudcart/orders-service:local
     command: ["alembic", "upgrade", "head"]
@@ -79,86 +79,86 @@ services:
       postgres: { condition: service_healthy }
 
   # ---------- application ----------
-  catalog-service:
-    <<: *python-service
+  catalog-service:                       # product list API
+    <<: *python-service                  # copy the shared Python settings
     build: ./services/catalog-service
     image: cloudcart/catalog-service:local
     environment:
-      <<: *common-env
+      <<: *common-env                    # copy the shared variables
       DATABASE_URL: postgresql+psycopg://catalog_svc:${CATALOG_DB_PASSWORD:-catalog_local_pw}@postgres:5432/cloudcart
-      REDIS_URL: redis://redis:6379/0
-      CACHE_TTL_SECONDS: 60
-    healthcheck: *http-healthcheck
+      REDIS_URL: redis://redis:6379/0    # where the cache is
+      CACHE_TTL_SECONDS: 60              # cached products expire after 60 seconds
+    healthcheck: *http-healthcheck       # use the shared health check
     depends_on:
-      catalog-migrate: { condition: service_completed_successfully }
+      catalog-migrate: { condition: service_completed_successfully }   # tables must exist first
       redis: { condition: service_healthy }
 
-  orders-service:
+  orders-service:                        # order API
     <<: *python-service
     build: ./services/orders-service
     image: cloudcart/orders-service:local
     environment:
       <<: *common-env
       DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_DB_PASSWORD:-orders_local_pw}@postgres:5432/cloudcart
-      CATALOG_URL: http://catalog-service:8000
-      NATS_URL: nats://nats:4222
-      CLOUD_NAME: local
-      CLOUD_REGION: docker-compose
-      READ_ONLY: ${READ_ONLY:-false}
+      CATALOG_URL: http://catalog-service:8000   # asks the catalog for product details
+      NATS_URL: nats://nats:4222         # publishes new orders here
+      CLOUD_NAME: local                  # which cloud it is running on
+      CLOUD_REGION: docker-compose       # which region
+      READ_ONLY: ${READ_ONLY:-false}     # true blocks new orders
     healthcheck: *http-healthcheck
     depends_on:
       orders-migrate: { condition: service_completed_successfully }
       nats: { condition: service_healthy }
       catalog-service: { condition: service_healthy }
 
-  order-worker:
+  order-worker:                          # processes orders in the background
     <<: *python-service
     build: ./services/order-worker
     image: cloudcart/order-worker:local
     environment:
       <<: *common-env
       DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_DB_PASSWORD:-orders_local_pw}@postgres:5432/cloudcart
-      NATS_URL: nats://nats:4222
-      FAIL_RATE: ${WORKER_FAIL_RATE:-0}
+      NATS_URL: nats://nats:4222         # reads new orders from here
+      FAIL_RATE: ${WORKER_FAIL_RATE:-0}  # raise this to fake failures for testing
     depends_on:
       orders-migrate: { condition: service_completed_successfully }
       nats: { condition: service_healthy }
 
-  web:
+  web:                                   # front end shown in the browser
     build: ./services/web
     image: cloudcart/web:local
     restart: unless-stopped
 
   # ---------- edge ----------
-  traefik:
+  traefik:                               # router: the single entry point
     image: traefik:v3.3
     restart: unless-stopped
     command:
-      - --entrypoints.web.address=:80
-      - --providers.file.filename=/etc/traefik/dynamic.yml
-      - --api.dashboard=true
-      - --api.insecure=true
-      - --ping=true
-      - --accesslog=true
-      - --accesslog.format=json
-      - --metrics.prometheus=true
+      - --entrypoints.web.address=:80    # listen on port 80 inside the container
+      - --providers.file.filename=/etc/traefik/dynamic.yml   # routing rules file
+      - --api.dashboard=true             # turn on the dashboard
+      - --api.insecure=true              # dashboard without a password, local use only
+      - --ping=true                      # health endpoint
+      - --accesslog=true                 # log every request
+      - --accesslog.format=json          # in JSON format
+      - --metrics.prometheus=true        # metrics for monitoring
     ports:
       - "8080:80"     # the shop
       - "8081:8080"   # Traefik dashboard
     volumes:
-      - ./local/traefik.yml:/etc/traefik/dynamic.yml:ro
-    depends_on:
+      - ./local/traefik.yml:/etc/traefik/dynamic.yml:ro   # mount the routing rules, read-only
+    depends_on:                          # start after the services it routes to
       catalog-service: { condition: service_healthy }
       orders-service: { condition: service_healthy }
       web: { condition: service_started }
 
   # ---------- observability ----------
-  jaeger:
+  jaeger:                                # shows request traces
     image: jaegertracing/jaeger:2.5.0
     restart: unless-stopped
     ports:
       - "16686:16686" # trace viewer UI
 
-volumes:
-  pgdata:
-  natsdata:
+volumes:                                 # named storage that survives restarts
+  pgdata:                                # database files
+  natsdata:                              # queue files
