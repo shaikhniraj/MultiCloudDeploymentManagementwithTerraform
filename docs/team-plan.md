@@ -12,10 +12,24 @@ This plan splits the remaining work between the four of us. It replaces the sche
 
 | GitHub user | Area | Delivers | Branches |
 |---|---|---|---|
-| `shaikhniraj` | Core, AWS, failover | Helm chart, kind test in CI, EKS, S3, Route 53, reviews | `feat/helm-chart`, `feat/aws-eks`, `feat/dns-failover` |
-| `sachindew077-byte` | Azure | AKS, Blob storage, Azure budget, app running on AKS | `feat/azure-aks` |
-| `mahidev0` | Google Cloud | GKE, storage bucket, GCP budget, app running on GKE | `feat/gcp-gke` |
-| `brainstorm8mueen` | Operations | Backup and tested restore, Vault, Grafana, Slack alerts | `feat/backup-restore`, `feat/monitoring` |
+| `shaikhniraj` | Core, AWS, failover | Helm chart, CI/CD, nightly auto-destroy, EKS, S3, Route 53, database replication, DR strategy script, reviews | `feat/helm-chart`, `feat/aws-eks`, `feat/dns-failover`, `feat/dr-strategy` |
+| `sachindew077-byte` | Azure | AKS, Blob storage, Azure budget, app on AKS, standby restore, start and destroy scripts | `feat/azure-aks` |
+| `mahidev0` | Google Cloud | GKE, storage bucket, GCP budget, app on GKE, standby restore, start and destroy scripts | `feat/gcp-gke` |
+| `brainstorm8mueen` | Operations | Database backup to all three clouds, restore script and test, Vault, Grafana, Slack alerts | `feat/backup-restore`, `feat/monitoring` |
+
+## Disaster recovery: build in phases
+
+Whoever deploys the platform picks a strategy, and one script sets it up (for example `scripts/dr.ps1 -Strategy passive`). AWS runs first; the script builds the Azure and Google Cloud side for the chosen strategy.
+
+| Phase | Strategy | How data reaches the other clouds | Owner | Start when |
+|---|---|---|---|---|
+| 1 (base) | Backup and restore | A dump every 15 minutes to S3, Blob and GCS, restored on the standby clusters | `brainstorm8mueen`, with the Azure and Google Cloud owners | Clusters are up |
+| 2 | Active-passive | Standby databases follow the AWS primary continuously (proposed: CloudNativePG replica clusters) | `shaikhniraj` | Phase 1 restore test passes |
+| 3 | Active-active | Needs writes in more than one cloud; method not yet decided | `shaikhniraj` | Phase 2 failover test passes |
+
+Each phase must work on its own, so we always have something to demonstrate. Active-active is much harder than the other two and may not fit before 30 December.
+
+Keep each cloud's setup in its own module, so the script can add a DR layer without rework.
 
 ## Timeline
 
@@ -23,13 +37,13 @@ This plan splits the remaining work between the four of us. It replaces the sche
 |---|---|---|---|---|
 | 21-22 Dec | Finish Helm chart and kind test, merge | Account, budget, network and cluster code | Backup and restore scripts on Docker Compose | Chart is on `main` |
 | 23-24 Dec | EKS and deploy | Deploy the chart to the cluster | Backup CronJob, Vault | AWS has a public URL |
-| 25-26 Dec | Route 53 failover | Public URL and smoke test passing | Copies to all three buckets, Grafana, Slack | All three clouds work |
-| 27 Dec | Reviews and fixes | Runbook | Restore test | Everything merged |
+| 25-26 Dec | Route 53 failover, start database replication | Public URL and smoke test passing | Copies to all three buckets, Grafana, Slack | All three clouds work |
+| 27 Dec | Active-passive and strategy script, reviews | Standby restore, runbook | Restore test | Base merged and tested |
 | 28 Dec | **Everyone:** failover and restore tests, record the times | | | |
 | 29 Dec | **Everyone:** documents, cost report, demo video | | | |
 | 30 Dec | Submit, then destroy all clusters | | | |
 
-If we fall behind, we drop the extras (load test, cost comments on pull requests) and never failover or restore.
+If we fall behind, we drop the extras (load test, cost comments on pull requests) and never failover or restore. Active-active is dropped first, then active-passive.
 
 ## How review works
 
