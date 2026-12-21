@@ -1,0 +1,19 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/values-aws.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
+# AWS runs the shop: two copies of each service, orders open.
+
+web:
+  replicas: 2
+catalog:
+  replicas: 2
+orders:
+  replicas: 2
+  readOnly: false
+worker:
+  replicas: 1
+cloud:
+  name: aws
+  region: us-east-1

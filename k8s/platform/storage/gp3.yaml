@@ -1,0 +1,19 @@
+# -----------------------------------------------------------------------------
+# File:    k8s/platform/storage/gp3.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
+# The default kind of disk on EKS: gp3, encrypted, deleted together with its volume claim.
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: 
+  name: gp3
+  annotations: 
+    storageclass.kubernetes.io/is-default-class: "true"   # the Postgres claim uses the default
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+reclaimPolicy: Delete # no leftover disks (and no leftover cost) after a destroy
+volumeBindingMode: WaitForFirstConsumer   # create the disk in the same zone as the pod
