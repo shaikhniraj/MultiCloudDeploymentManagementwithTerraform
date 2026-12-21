@@ -445,6 +445,8 @@ Someone who may create IAM users and write their policies could give themselves 
 
 Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with 2 × `t3.medium`; tags come from the provider's `default_tags`; Kubernetes **1.36**. On 21 Dec, 1.35, 1.36 and 1.37 are in standard support; 1.34 is not any more, and an old version costs $0.60 an hour for the control plane instead of $0.10.
 
+**Tested end to end on 21 December:** 35 resources created, the 11 smoke-test checks passed on the load balancer address, and `aws-down.ps1` left all lists empty. The first run still lost about 30 minutes to two one-letter typos that `terraform validate` cannot find, so copy these names exactly: `pods.eks.amazonaws.com` (with an **s**) in `eks.tf`, and `parameters:` in `gp3.yaml`. Read each file you type against this guide before you run anything that costs money.
+
 1. Branch:
 
    ```powershell
@@ -462,6 +464,29 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
      type        = string
      default     = "" # empty: no access for operations yet
      description = "ARN of the IAM user mueen-ops (niraj.md, 6a). Set in terraform.tfvars, which Git ignores"
+   }
+
+   # Switches: choose at apply time with -var, for example -var capacity_type=ON_DEMAND.
+   variable "capacity_type" {
+     type        = string
+     default     = "SPOT" # cheap; use ON_DEMAND if Spot capacity is refused (for example during a demo)
+     description = "SPOT or ON_DEMAND for the worker nodes"
+     validation {
+       condition     = contains(["SPOT", "ON_DEMAND"], var.capacity_type)
+       error_message = "capacity_type must be SPOT or ON_DEMAND."
+     }
+   }
+
+   variable "enable_secrets_encryption" {
+     type        = bool
+     default     = false # switch on for the final demo: Kubernetes secrets get our own KMS key
+     description = "Encrypt Kubernetes secrets with a customer-managed KMS key (about $1 a month)"
+   }
+
+   variable "enable_control_plane_logs" {
+     type        = bool
+     default     = false # switch on for the final demo: API and audit logs go to CloudWatch
+     description = "Send control-plane logs to CloudWatch (kept 3 days)"
    }
 
    # ---------- the role that lets the storage driver create disks ----------
@@ -499,11 +524,14 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
      endpoint_public_access                   = true
      enable_cluster_creator_admin_permissions = true # you can use kubectl without extra steps
 
-     # Extras that cost money or stay behind after a destroy, and that a short-lived cluster does not need.
-     create_kms_key              = false
-     encryption_config           = null
-     enabled_log_types           = []
-     create_cloudwatch_log_group = false
+     # Optional extras (off by default, they cost money): switched on with -var, removed again by destroy.
+     create_kms_key                  = var.enable_secrets_encryption
+     kms_key_deletion_window_in_days = 7 # shortest allowed, so a destroyed key is gone quickly
+     encryption_config               = var.enable_secrets_encryption ? { resources = ["secrets"] } : null
+
+     enabled_log_types                      = var.enable_control_plane_logs ? ["api", "audit", "authenticator"] : []
+     create_cloudwatch_log_group            = var.enable_control_plane_logs
+     cloudwatch_log_group_retention_in_days = 3
 
      # The module installs no default add-ons: every one must be listed.
      addons = {
@@ -521,7 +549,7 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
 
      eks_managed_node_groups = {
        spot = {
-         capacity_type  = "SPOT"
+         capacity_type  = var.capacity_type
          instance_types = ["t3.medium", "t3a.medium"] # two types: Spot is refused less often
          min_size       = 2
          max_size       = 2
@@ -582,23 +610,31 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
 6. `scripts/aws-up.ps1`, with the same interface as the Azure and Google scripts:
 
    ```powershell
-   # Creates the EKS cluster and installs CloudCart. Usage: .\scripts\aws-up.ps1
+   # Creates the EKS cluster and installs CloudCart.
+   # Usage: .\scripts\aws-up.ps1                          (Spot nodes, the cheap default)
+   #        .\scripts\aws-up.ps1 -CapacityType ON_DEMAND  (if Spot capacity is refused)
    # Exit code 0 = success. The LAST line printed is the public address (or "none").
    param(
        [string]$SecretsFile = "secrets.aws.local.yaml",     # git-ignored file with the database passwords
        [string]$Bucket = $env:CLOUDCART_STATE_BUCKET,       # state bucket name, set in YOUR window only
        [string]$Region = "us-east-1",
-       [string]$Context = "cloudcart-aws"                   # short name: the default one contains the account ID
+       [string]$Context = "cloudcart-aws",                  # short name: the default one contains the account ID
+       [ValidateSet("SPOT", "ON_DEMAND")]
+       [string]$CapacityType = "SPOT"                       # SPOT is cheaper; ON_DEMAND is always available
    )
    $ErrorActionPreference = "Stop"   # stop at the first error
 
+   # If the bucket name was not given, read it from the bootstrap stack (works on the laptop that ran bootstrap).
+   if (-not $Bucket) {
+       $Bucket = terraform "-chdir=infra/live/bootstrap" output -raw state_bucket 2>$null
+   }
    if (-not $Bucket) { throw "Set CLOUDCART_STATE_BUCKET first." }
    if (-not (Test-Path $SecretsFile)) { throw "$SecretsFile not found. Create it first (section 6b, step 5)." }
 
    $tf = "infra/live/aws"
    terraform "-chdir=$tf" init -input=false "-backend-config=bucket=$Bucket"
    if ($LASTEXITCODE -ne 0) { exit 1 }
-   terraform "-chdir=$tf" apply -input=false -auto-approve
+   terraform "-chdir=$tf" apply -input=false -auto-approve "-var=capacity_type=$CapacityType"
    if ($LASTEXITCODE -ne 0) { exit 1 }
 
    aws eks update-kubeconfig --region $Region --name cloudcart-aws --alias $Context
@@ -630,6 +666,11 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
        [string]$Context = "cloudcart-aws"
    )
    $ErrorActionPreference = "Continue"   # keep going so that we always reach the checks
+
+   # If the bucket name was not given, read it from the bootstrap stack.
+   if (-not $Bucket) {
+       $Bucket = terraform "-chdir=infra/live/bootstrap" output -raw state_bucket 2>$null
+   }
    if (-not $Bucket) { throw "Set CLOUDCART_STATE_BUCKET first." }
 
    # 1. Remove everything that makes AWS resources (load balancers, disks).
@@ -651,9 +692,11 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
    terraform "-chdir=$tf" destroy "-target=module.eks" -input=false -auto-approve
    if ($LASTEXITCODE -ne 0) { Write-Warning "terraform destroy failed. Do NOT walk away: read the error."; exit 1 }
 
-   # 3. Check for leftovers. All four lists must be empty.
-   Write-Output "Load balancers:"
+   # 3. Check for leftovers. Every list must be empty.
+   Write-Output "Load balancers (classic):"
    aws elb describe-load-balancers --region $Region --query "LoadBalancerDescriptions[].LoadBalancerName" --output text
+   Write-Output "Load balancers (application/network):"
+   aws elbv2 describe-load-balancers --region $Region --query "LoadBalancers[].LoadBalancerName" --output text
    Write-Output "Disks:"
    aws ec2 describe-volumes --region $Region --query "Volumes[].VolumeId" --output text
    Write-Output "Elastic IPs:"
@@ -677,12 +720,17 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
 - `kubectl --context cloudcart-aws get nodes`: 2 nodes `Ready`; `get pvc -n cloudcart`: `Bound` (after the StatefulSet).
 - The smoke test ends with `All checks passed.`
 - Mueen's `kubectl --context cloudcart-aws get nodes` works from their laptop.
-- After `aws-down.ps1` the four lists are empty (screenshot).
+- After `aws-down.ps1` all five lists are empty (screenshot).
+- The site itself, in a browser: add an item, open **Cart** and see the checkout form. Over plain `http` this needs the web image from 21 December (`newKey()` in `services/web/src/api.ts`); older images crash with `crypto.randomUUID is not a function`.
 
 ### Common errors and fixes
 
 | Error | Fix |
 |---|---|
+| `MalformedPolicyDocument` on `aws_iam_role.ebs_csi`, then nodes stay `NotReady` and `apply` hangs for about 30 minutes | The principal is misspelt. It must be `pods.eks.amazonaws.com` (with an **s**). The add-ons wait for the role, so the nodes never become ready. Stop with **one** Ctrl+C, fix the file and run `aws-up.ps1` again (the tainted node group is replaced) |
+| `kubectl apply` of `gp3.yaml` creates a class with no `type: gp3` | `parameters:` is misspelt (a typo such as `paramerters:` is accepted without an error). Correct it and apply again |
+| Cart page crashes with `crypto.randomUUID is not a function` | The site is on plain `http` and not `localhost`. Use a web image built after 21 December, or reach the site through `kubectl port-forward` (`localhost` counts as secure) |
+| `kubectl` times out on a k3s context | The laptop is off or on another address. Always pass `--context cloudcart-aws` and do not rely on the default context |
 | `init` provider version conflict | Use EKS module 21.x and `init -upgrade` |
 | Nodes do not join (`NodeCreationFailure`) | An add-on is missing from the list, or the subnets have no public IPs or internet route |
 | PVC `Pending` | `gp3.yaml` was not applied, or the EBS driver has no role: `kubectl --context cloudcart-aws get pods -n kube-system` |
@@ -693,7 +741,7 @@ Facts to respect: no NAT gateway (nodes in public subnets); Spot node group with
 
 ### Cost and clean-up
 
-About $0.17 an hour while it is up: control plane $0.10, nodes about $0.03 to $0.04, load balancer about $0.03, public IPs and disk about $0.01. The $5 AWS budget sends its first e-mail at 80%, so expect that e-mail: 6 days of 6 hours are about $6. Run `aws-down.ps1` after every session.
+About $0.17 an hour while it is up: control plane $0.10, nodes about $0.03 to $0.04, load balancer about $0.03, public IPs and disk about $0.01. The first full session (create, test, destroy) cost roughly $0.40. The $5 AWS budget sends its first e-mail at 80%, so expect that e-mail: 6 days of 6 hours are about $6. Run `aws-down.ps1` after every session.
 
 ### Pull request checklist
 

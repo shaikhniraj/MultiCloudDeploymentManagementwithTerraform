@@ -31,8 +31,9 @@ flowchart LR
 | Terraform remote state (S3) | Done |
 | AWS budget alert (5 USD) | Done |
 | AWS network (VPC, 2 public subnets) | Done |
-| Helm chart | Next |
-| EKS, AKS, GKE clusters | To do |
+| Helm chart (tested on k3s and in CI with a smoke test) | Done, 21 Dec |
+| EKS cluster with a permanent Postgres disk | Done, 21 Dec: 11 smoke-test checks passed, destroyed clean |
+| AKS and GKE clusters | To do |
 | DNS failover (Route 53) | To do |
 | Backups to three clouds and restore test | To do |
 | Grafana dashboards and Slack alerts | To do |
