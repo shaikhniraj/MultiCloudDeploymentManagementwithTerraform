@@ -18,7 +18,7 @@ spec:
         runAsUser: 10001  # the user in python dockerfile
       containers:
         - name: catalog-service
-          image: {{ .Values.registry }}/cloudcart-catalog-service:{{ .Values.tag }}
+          image: "{{ .Values.registry }}/cloudcart-catalog-service:{{ .Values.tag }}"
           ports:
             - containerPort: 8000  # the port api listens on
           env:
@@ -35,20 +35,20 @@ spec:
               value: {{ .Values.logLevel | quote }}
             - name: APP_VERSION
               value: {{ .Chart.AppVersion | quote }}
-      redinessProbe: # sends traffic only when this passes
-        httpGet:
-          path: /readyz # app can reach its database and cache
-          port: 8000
-      livenessProbe:  # restart pod if this fails
-        httpGet:
-          path: /healthz # the app proess is live
-          port: 8000 
-      resources:
-        requests:   # reserved resource for pod
-          cpu: 25m  # 25m = 2.5% of one cpu core
-          memory: 96Mi # 96 MB memory resrved
-        limits: # maximum it can use
-          memory: 256Mi 
+          readinessProbe: # sends traffic only when this passes
+            httpGet:
+              path: /readyz # app can reach its database and cache
+              port: 8000
+          livenessProbe:  # restart pod if this fails
+            httpGet:
+              path: /healthz # the app proess is live
+              port: 8000 
+          resources:
+            requests:   # reserved resource for pod
+              cpu: 25m  # 25m = 2.5% of one cpu core
+              memory: 96Mi # 96 MB memory resrved
+            limits: # maximum it can use
+              memory: 256Mi 
 ---
 # Service: One fixed name and address in front of the catalog service pod.
 apiVersion: v1
