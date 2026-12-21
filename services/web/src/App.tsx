@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { api, ApiError, formatMoney, Info, Order, Product } from "./api";
+import { api, ApiError, formatMoney, Info, newKey, Order, Product } from "./api";
 
 type View = { name: "shop" } | { name: "cart" } | { name: "orders" } | { name: "order"; id: string };
 type Cart = Record<number, { product: Product; quantity: number }>;
@@ -197,13 +197,13 @@ function CartView({
   const [error, setError] = useState("");
   // One key per checkout attempt. If the request is retried (double click, network blip),
   // the same key is sent and the server returns the first order instead of creating two.
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [idempotencyKey, setIdempotencyKey] = useState(() => newKey());
 
   const total = lines.reduce((sum, l) => sum + l.product.price_minor * l.quantity, 0);
   const currency = lines[0]?.product.currency ?? "INR";
 
   // If the cart changes, it is a different order, so it needs a new key.
-  useEffect(() => setIdempotencyKey(crypto.randomUUID()), [cart]);
+  useEffect(() => setIdempotencyKey(newKey()), [cart]);
 
   if (lines.length === 0) return <p className="muted">Your cart is empty.</p>;
 
