@@ -1,4 +1,9 @@
 #!/bin/sh
+# -----------------------------------------------------------------------------
+# File:    local/postgres-init.sh
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 # Runs once, the first time the Postgres volume is created.
 # Database per service: each service gets its own login and its own schema, and cannot touch the other's.
 set -eu

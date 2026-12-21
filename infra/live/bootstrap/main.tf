@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    infra/live/bootstrap/main.tf
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
 # Bootstrap: run once. Creates the bucket that stores Terraform state for the
 # other folders, plus the budget alert. Its own state stays on your laptop.
 

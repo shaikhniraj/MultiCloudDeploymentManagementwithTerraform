@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/order-worker/worker/main.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 """order-worker: takes order.created events from NATS JetStream and confirms the orders.
 
 - Pull consumer with a durable name, so events wait in the queue while the worker is down.

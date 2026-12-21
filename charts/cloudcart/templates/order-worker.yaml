@@ -1,0 +1,51 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/order-worker.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
+# Deployment: runs the background worker that confirms new orders.
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: order-worker
+spec:
+  replicas: {{ .Values.worker.replicas}}     # filled in from values.yaml
+  selector:
+    matchLabels:
+       app: order-worker
+  template:
+    metadata:
+      labels:
+        app: order-worker
+    spec: 
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # the user in the Python Dockerfile
+      containers:
+        - name: order-worker
+          image: "{{ .Values.registry }}/cloudcart-order-worker:{{ .Values.tag }}"
+          ports:
+            - containerPort: 9100 # # Prometheus metrics
+          env: 
+            - name: DATABASE_URL             # secret: the orders database login
+              valueFrom:
+                secretKeyRef:
+                  name: cloudcart-db
+                  key: ORDERS_DATABASE_URL
+            - name: NATS_URL                 # reads new orders from the queue
+              value: nats://nats:4222
+            - name: FAIL_RATE                # fraction of attempts that fail on purpose
+              value: {{ .Values.worker.failRate | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: APP_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+          livenessProbe:                     # restart the pod if the worker stops answering
+            tcpSocket:
+              port: 9100
+          resources:
+            requests:                        # reserved for the pod
+              cpu: 25m
+              memory: 96Mi
+            limits:                          # the most it may use
+              memory: 256Mi 

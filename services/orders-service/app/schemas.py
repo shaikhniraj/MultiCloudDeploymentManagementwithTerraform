@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/orders-service/app/schemas.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 import uuid
 from datetime import datetime
 

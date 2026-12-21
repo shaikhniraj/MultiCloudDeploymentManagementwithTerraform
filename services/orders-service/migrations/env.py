@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/orders-service/migrations/env.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 """Alembic runs as a one-off job before the service starts (a compose service locally, a Helm hook Job in Kubernetes)."""
 
 from alembic import context

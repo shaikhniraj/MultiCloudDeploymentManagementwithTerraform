@@ -1,0 +1,49 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/redis.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
+# Redis caches the product list, so the database is asked less often.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      securityContext:
+        runAsNonRoot: true       # refuse to start as root
+        runAsUser: 999           # the redis user inside the image
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          # No saving to disk (it is only a cache); at 64 MB, drop the least used keys.
+          args: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:        # ready when Redis answers PONG
+            exec:
+              command: ["redis-cli", "ping"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis                    # services connect to redis://redis:6379
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379

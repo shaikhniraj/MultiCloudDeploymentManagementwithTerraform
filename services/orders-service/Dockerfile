@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/orders-service/Dockerfile
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 # Multi-stage build: dependencies are installed once, tests run in their own stage,
 # and the final image has no build tools and runs as a non-root user.
 FROM python:3.12-slim AS base

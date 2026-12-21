@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/catalog-service/app/cache.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 """Cache-aside helper. If Redis is down the service keeps working and simply reads from Postgres."""
 
 import json

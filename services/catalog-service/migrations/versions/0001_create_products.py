@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/catalog-service/migrations/versions/0001_create_products.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 """Create products table and seed the store
 
 Revision ID: 0001

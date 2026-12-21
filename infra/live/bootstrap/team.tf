@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    infra/live/bootstrap/team.tf
+# Author:  Niraj Shaikh
+# Created: 2026-12-20
+# -----------------------------------------------------------------------------
 # One AWS user per teammate. Each can use only one folder of the state bucket.
 locals {
   teammates = toset(["azure", "gcp", "ops"])

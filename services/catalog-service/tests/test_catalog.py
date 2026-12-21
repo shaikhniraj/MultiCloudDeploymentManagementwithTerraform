@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/catalog-service/tests/test_catalog.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 from fastapi.testclient import TestClient
 
 from app.cache import list_key, product_key

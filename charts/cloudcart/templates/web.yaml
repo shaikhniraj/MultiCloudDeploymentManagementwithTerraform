@@ -1,0 +1,54 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/web.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
+# Deployment: keeps the wanted number of web pods running.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: {{ .Values.web.replicas }}       # filled in from values.yaml
+  selector:
+    matchLabels:
+      app: web                               # which pods this Deployment owns
+  template:                                  # the pod to create
+    metadata:
+      labels:
+        app: web                             # must match the selector above
+    spec:
+      securityContext:
+        runAsNonRoot: true                   # refuse to start as root
+        runAsUser: 101                       # the nginx user from the Dockerfile
+      containers:
+        - name: web
+          image: "{{ .Values.registry }}/cloudcart-web:{{ .Values.tag }}"
+          ports:
+            - containerPort: 8080            # port nginx listens on
+          readinessProbe:                    # send traffic only when this passes
+            httpGet:
+              path: /healthz
+              port: 8080
+          livenessProbe:                     # restart the pod if this fails
+            httpGet:
+              path: /healthz
+              port: 8080
+          resources:
+            requests:                        # reserved for the pod
+              cpu: 10m                       # 10m = 1% of one CPU core
+              memory: 32Mi
+            limits:                          # the most it may use
+              memory: 64Mi
+---
+# Service: one fixed name and address in front of the web pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web                                 # sends traffic to pods with this label
+  ports:
+    - port: 80                               # port other services use
+      targetPort: 8080                       # port inside the container

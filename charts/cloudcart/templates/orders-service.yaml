@@ -1,0 +1,74 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/orders-service.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
+# Deployment: keeps the wanted number of orders-service pods running.
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: orders-service
+spec: 
+  replicas: {{ .Values.orders.replicas }} # Filled from values.yaml order service
+  selector:
+    matchLabels:
+      app: orders-service
+  template: 
+    metadata:
+      labels:
+        app: orders-service 
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # user from python dockerfiile
+      containers:
+        - name: orders-service
+          image: "{{ .Values.registry }}/cloudcart-orders-service:{{ .Values.tag }}"
+          ports:
+            - containerPort: 8000 # port the API listens on
+          env: 
+            - name: DATABASE_URL
+              valueFrom: 
+                secretKeyRef:
+                  name: cloudcart-db
+                  key: ORDERS_DATABASE_URL
+            - name: CATALOG_URL # asks the catalog for product details
+              value: http://catalog-service:8000
+            - name: NATS_URL # publishes new orders to the queue
+              value: nats://nats:4222
+            - name: CLOUD_NAME
+              value: {{ .Values.cloud.name | quote }}
+            - name: CLOUD_REGION
+              value: {{ .Values.cloud.region | quote }}
+            - name: READ_ONLY
+              value: {{ .Values.orders.readOnly | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: APP_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+          readinessProbe:                    # send traffic only when this passes
+            httpGet:
+              path: /readyz                  # database and queue are reachable
+              port: 8000
+          livenessProbe:                     # restart the pod if this fails
+            httpGet:
+              path: /healthz                 # the app process is alive
+              port: 8000
+          resources:
+            requests:                        # reserved for the pod
+              cpu: 25m
+              memory: 96Mi
+            limits:                          # the most it may use
+              memory: 256Mi
+---
+# Service: one fixed name and address in front of the orders-service pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-service
+spec:
+  selector:
+    app: orders-service
+  ports:
+    - port: 8000
+      targetPort: 8000

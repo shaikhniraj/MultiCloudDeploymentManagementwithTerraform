@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/catalog-service/app/observability.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 """Logging, metrics and tracing. Each service keeps its own copy so it can be built and versioned on its own."""
 
 import json

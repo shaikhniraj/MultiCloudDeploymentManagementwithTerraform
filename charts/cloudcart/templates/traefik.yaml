@@ -1,0 +1,111 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/traefik.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
+# ConfigMap: the routing rules, the same as local/traefik.yml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traefik-config
+data:
+  dynamic.yaml: |
+    http:
+      routers:
+        catalog:
+          rule: "PathPrefix(`/api/products`)"
+          service: catalog
+          middlewares: [api-ratelimit]
+        orders:
+          rule: "PathPrefix(`/api/orders`) || Path(`/api/info`)"
+          service: orders
+          middlewares: [api-ratelimit]
+        web:
+          rule: "PathPrefix(`/`)"
+          service: web
+          priority: 1               # lowest priority: used only if nothing above matches
+      middlewares:
+        api-ratelimit:
+          rateLimit:
+            average: 50             # requests per second
+            burst: 100
+      services:
+        catalog:
+          loadBalancer:
+            servers: [{ url: "http://catalog-service:8000" }]
+            healthCheck: { path: /readyz, interval: 5s, timeout: 3s }
+        orders:
+          loadBalancer:
+            servers: [{ url: "http://orders-service:8000" }]
+            healthCheck: { path: /readyz, interval: 5s, timeout: 3s }
+        web:
+          loadBalancer:
+            servers: [{ url: "http://web:80" }]
+
+
+---
+# Deployment: runs Traefik, the single front door for all traffic.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+spec:
+  replicas: {{ .Values.traefik.replicas }}   # filled in from values.yaml
+  selector:
+    matchLabels:
+      app: traefik
+  template:
+    metadata:
+      labels:
+        app: traefik
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532                     # a non-root user
+      containers:
+        - name: traefik
+          image: traefik:v3.3
+          args:
+            - --entrypoints.web.address=:8000 # listen here( above 1024 so no root needed)
+            - --providers.file.filename=/etc/traefik/dynamic.yaml # the routing rules from the ConfigMap
+            - --ping=true # health endpoint
+            - --accesslog.format=json # in JSON format
+            - --metrics.prometheus=true # metrics for monitoring
+          ports:
+            - name: web
+              containerPort: 8000 # traffic from users
+          readinessProbe:                    # send traffic only when this passes
+            httpGet:
+              path: /ping                    # Traefik answers on its own port 8080
+              port: 8080
+          livenessProbe:                     # restart the pod if this fails
+            httpGet:
+              path: /ping
+              port: 8080
+          volumeMounts:
+            - name: config                   # the routing rules appear as a file here
+              mountPath: /etc/traefik
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: config
+          configMap:
+            name: traefik-config
+---
+# Service: the public entry point. On a cloud this creates ONE load balancer.
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik
+spec:
+  type: {{ .Values.traefik.serviceType }}    # LoadBalancer on a cloud
+  selector:
+    app: traefik
+  ports:
+    - port: 80                               # what users connect to
+      targetPort: web                        # the "web" port above (8000)
+

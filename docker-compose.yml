@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    docker-compose.yml
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 # CloudCart on your laptop: the same containers that run on EKS / AKS / GKE.
 #   docker compose up --build -d     -> http://localhost:8080
 # Start order mirrors Kubernetes: databases -> migration jobs -> services -> router.

@@ -1,0 +1,41 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/values.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
+# Where the images are stored.
+registry: ghcr.io/shaikhniraj
+# Which build to run: the commit ID that CI used to tag the images.
+tag: 86e8634f225377af3c7d8527aead31be47d48ba2 
+# How much detail the services log.
+logLevel: INFO
+
+web:
+  replicas: 2 # number of copies running
+
+catalog:
+  replicas: 2 # number of copies running
+  cacheTtlSeconds: 60 # cached products expire after this many seconds
+
+# Which cloud this install runs on. Shown in the site footer, so you can see failover.
+cloud:
+  name: aws
+  region: us-east-1
+
+orders:
+  replicas: 2 # number of copies running
+  readOnly: false # true blocks new orders (used during disaster recovery drills)
+worker:
+  replicas: 1 # one copy is enough for now
+  failRate: 0 # 0.3 would fail 30% of orders on purpose, to demo retries
+
+traefik:
+  replicas: 1
+  serviceType: LoadBalancer # on kind (the CI test) this is overridden with ClusterIP
+  
+  # Database passwords. Keep these EMPTY here; they are passed in at install time.
+secrets:
+  postgresPassword: ""
+  catalogDbPassword: ""
+  ordersDbPassword: ""
+
