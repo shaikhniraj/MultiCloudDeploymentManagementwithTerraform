@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    .github/workflows/app-ci.yml
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 # Name shown in the "Actions" tab on GitHub.
 name: app-ci
 

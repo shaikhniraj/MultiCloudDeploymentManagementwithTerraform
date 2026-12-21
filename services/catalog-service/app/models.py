@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/catalog-service/app/models.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 from datetime import datetime
 
 from sqlalchemy import DateTime, MetaData, String, Text, func

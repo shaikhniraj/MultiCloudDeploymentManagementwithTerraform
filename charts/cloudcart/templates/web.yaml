@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/web.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
 # Deployment: keeps the wanted number of web pods running.
 apiVersion: apps/v1
 kind: Deployment

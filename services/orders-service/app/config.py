@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/orders-service/app/config.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 from pydantic_settings import BaseSettings
 
 

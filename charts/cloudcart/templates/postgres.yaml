@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/postgres.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
 # ConfigMap: non-secret files. This script creates one login and schema per service.
 apiVersion: v1
 kind: ConfigMap

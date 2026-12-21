@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/values.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
 # Where the images are stored.
 registry: ghcr.io/shaikhniraj
 # Which build to run: the commit ID that CI used to tag the images.

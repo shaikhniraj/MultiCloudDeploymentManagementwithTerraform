@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/redis.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
 # Redis caches the product list, so the database is asked less often.
 apiVersion: apps/v1
 kind: Deployment

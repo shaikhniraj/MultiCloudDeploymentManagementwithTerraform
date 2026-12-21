@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/orders-service/tests/test_api.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 import pytest
 from fastapi.testclient import TestClient
 

@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/order-worker.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
 # Deployment: runs the background worker that confirms new orders.
 apiVersion: apps/v1
 kind: Deployment

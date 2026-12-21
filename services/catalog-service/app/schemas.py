@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/catalog-service/app/schemas.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 from pydantic import BaseModel, ConfigDict
 
 

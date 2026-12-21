@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/traefik.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
 # ConfigMap: the routing rules, the same as local/traefik.yml.
 apiVersion: v1
 kind: ConfigMap

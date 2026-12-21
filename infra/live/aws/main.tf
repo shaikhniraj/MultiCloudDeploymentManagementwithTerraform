@@ -1,37 +1,42 @@
+# -----------------------------------------------------------------------------
+# File:    infra/live/aws/main.tf
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
 # AWS environment: the network now, the EKS cluster later.
 
 # Settings for Terraform itself.
 terraform {
-    required_version = ">= 1.10.0" # 1.10 added S3 state locking
-    required_providers {
-        aws = {
-            source = "hashicorp/aws"
-            version = ">= 6.0"
-        }
+  required_version = ">= 1.10.0" # 1.10 added S3 state locking
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 6.0"
     }
+  }
 
-    #Remote state in bootstrap bucket
-    # The bucket name is given at "terraform init" with -backend-config.
-    backend "s3" {
-            key = "aws/terraform.tfstate" # path of this state file in the bucket
-            region = "us-east-1"          # region of the bucket
-            use_lockfile = true           # stops two applies running at once
-            encrypt = true                # store the state encrypted
-        }
-            }
+  #Remote state in bootstrap bucket
+  # The bucket name is given at "terraform init" with -backend-config.
+  backend "s3" {
+    key          = "aws/terraform.tfstate" # path of this state file in the bucket
+    region       = "us-east-1"             # region of the bucket
+    use_lockfile = true                    # stops two applies running at once
+    encrypt      = true                    # store the state encrypted
+  }
+}
 
-            # How Terraform connects to AWS.
-            provider "aws" {
-                region = "us-east-1"
-                default_tags{ # labels added to every resource automatically
-                    tags= {
-                        project = "cloudcart"
-                        managed = "terraform"
-                    }
-                }
-            }
-    # Official community module: a VPC is ~20 resources, and this one is well tested.
-    module "vpc" {
+# How Terraform connects to AWS.
+provider "aws" {
+  region = "us-east-1"
+  default_tags { # labels added to every resource automatically
+    tags = {
+      project = "cloudcart"
+      managed = "terraform"
+    }
+  }
+}
+# Official community module: a VPC is ~20 resources, and this one is well tested.
+module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
   version = "~> 6.0" # any 6.x, but not 7
 

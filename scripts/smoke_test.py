@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    scripts/smoke_test.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 """End-to-end check of a running CloudCart (local docker-compose or any cloud).
 
     python scripts/smoke_test.py                       # http://localhost:8080

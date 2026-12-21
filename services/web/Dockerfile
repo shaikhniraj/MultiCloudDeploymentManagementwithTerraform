@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/web/Dockerfile
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 # Stage 1: build the static site with Node.
 FROM node:22-alpine AS build
 WORKDIR /src

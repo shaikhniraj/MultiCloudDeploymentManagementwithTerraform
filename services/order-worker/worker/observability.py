@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/order-worker/worker/observability.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 """JSON logs and tracing for the worker (same log format as the HTTP services)."""
 
 import json

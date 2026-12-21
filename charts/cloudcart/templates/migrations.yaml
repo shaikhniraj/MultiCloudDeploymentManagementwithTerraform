@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/migrations.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-20
+# -----------------------------------------------------------------------------
 # One-off Jobs that create the database tables, one per service.
 {{- range $service := list "catalog" "orders" }}
 ---

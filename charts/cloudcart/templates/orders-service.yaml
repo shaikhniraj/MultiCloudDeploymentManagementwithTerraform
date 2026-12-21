@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/orders-service.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-21
+# -----------------------------------------------------------------------------
 # Deployment: keeps the wanted number of orders-service pods running.
 apiVersion: apps/v1
 kind: Deployment

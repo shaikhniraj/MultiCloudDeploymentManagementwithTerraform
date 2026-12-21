@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    charts/cloudcart/templates/nats.yaml
+# Author:  Niraj Shaikh
+# Created: 2026-12-18
+# -----------------------------------------------------------------------------
 # NATS carries "new order" messages from orders-service to order-worker.
 apiVersion: apps/v1
 kind: Deployment

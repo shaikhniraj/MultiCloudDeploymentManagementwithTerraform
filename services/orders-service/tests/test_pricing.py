@@ -1,3 +1,8 @@
+# -----------------------------------------------------------------------------
+# File:    services/orders-service/tests/test_pricing.py
+# Author:  Niraj Shaikh
+# Created: 2026-12-07
+# -----------------------------------------------------------------------------
 import pytest
 
 from app.pricing import PricingError, build_lines, merge_quantities, request_hash
