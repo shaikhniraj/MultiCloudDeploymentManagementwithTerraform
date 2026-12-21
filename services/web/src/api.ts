@@ -82,3 +82,15 @@ export const api = {
 export function formatMoney(minor: number, currency: string): string {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(minor / 100);
 }
+
+// A random ID for each checkout attempt (the Idempotency-Key). crypto.randomUUID() only exists on
+// secure pages (https or localhost), so on a plain http address we build the same kind of ID
+// from crypto.getRandomValues(), which works everywhere.
+export function newKey(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4
+  b[8] = (b[8] & 0x3f) | 0x80; // variant
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
