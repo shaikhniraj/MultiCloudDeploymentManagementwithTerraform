@@ -24,6 +24,10 @@ worker:
   replicas: 1 # one copy is enough for now
   failRate: 0 # 0.3 would fail 30% of orders on purpose, to demo retries
 
+traefik:
+  replicas: 1
+  serviceType: LoadBalancer # on kind (the CI test) this is overridden with ClusterIP
+  
   # Database passwords. Keep these EMPTY here; they are passed in at install time.
 secrets:
   postgresPassword: ""

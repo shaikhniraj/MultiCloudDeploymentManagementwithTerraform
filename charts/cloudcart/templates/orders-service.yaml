@@ -17,7 +17,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001 # user from python dockerfiile
       containers:
-        - name: -service
+        - name: orders-service
           image: "{{ .Values.registry }}/cloudcart-orders-service:{{ .Values.tag }}"
           ports:
             - containerPort: 8000 # port the API listens on
