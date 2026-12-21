@@ -1,0 +1,67 @@
+# Deployment: keeps the wanted number of catalog-service pods running.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-service
+spec:
+  replicas: {{ .Values.catalog.replicas }} # filled in from values.yaml
+  selector:
+    matchLabels:
+      app: catalog-service
+  template: 
+    metadata:
+      labels:
+        app: catalog-service
+    spec: 
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001  # the user in python dockerfile
+      containers:
+        - name: catalog-service
+          image: {{ .Values.registry }}/cloudcart-catalog-service:{{ .Values.tag }}
+          ports:
+            - containerPort: 8000  # the port api listens on
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: cloudcart-db
+                  key: CATALOG_DATABASE_URL
+            - name: REDIS_URL            # redis is the cache service name
+              value: redis://redis:6379/0
+            - name: CACHE_TTL_SECONDS # cached prodcucts expire after this many seconds
+              value: {{ .Values.catalog.cacheTtlSeconds | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: APP_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+      redinessProbe: # sends traffic only when this passes
+        httpGet:
+          path: /readyz # app can reach its database and cache
+          port: 8000
+      livenessProbe:  # restart pod if this fails
+        httpGet:
+          path: /healthz # the app proess is live
+          port: 8000 
+      resources:
+        requests:   # reserved resource for pod
+          cpu: 25m  # 25m = 2.5% of one cpu core
+          memory: 96Mi # 96 MB memory resrved
+        limits: # maximum it can use
+          memory: 256Mi 
+---
+# Service: One fixed name and address in front of the catalog service pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+spec: 
+  selector: 
+    app: catalog-service # sends traffic to pods with this label
+  ports:
+    - port: 8000 # port other services use
+      targetPort: 8000 
+
+
+
+     
