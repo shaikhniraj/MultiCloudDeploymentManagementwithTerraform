@@ -1,14 +1,14 @@
-# Guide for `sachindew077-byte`: Azure (AKS, budget, app on AKS, standby restore)
+# Guide for Sachin (`sachindew077-byte`): Azure (AKS, budget, app on AKS, standby restore)
 
-You build the Azure side of CloudCart: a small Kubernetes cluster (AKS), a budget alert, the app running on the cluster, start and destroy scripts, and later a standby database restored from the backups. The backups themselves are not yours: `brainstorm8mueen` owns all three backup buckets (including the Azure Blob container) and the backup job. Your part is to give them controlled access to your Azure account and your cluster (task A, part 2). Read [team-plan.md](../team-plan.md) and [state-access.md](../state-access.md) first. This guide shows every command and the code to type. Type it yourself instead of pasting: you will understand it better, and you will be asked about it in the viva.
+You build the Azure side of CloudCart: a small Kubernetes cluster (AKS), a budget alert, the app running on the cluster, start and destroy scripts, and later a standby database restored from the backups. The backups themselves are not yours: Mueen owns all three backup buckets (including the Azure Blob container) and the backup job. Your part is to give them controlled access to your Azure account and your cluster (task A, part 2). Read [team-plan.md](../team-plan.md) and [state-access.md](../state-access.md) first. This guide shows every command and the code to type. Type it yourself instead of pasting: you will understand it better, and you will be asked about it in the viva.
 
-The code and commands were checked on 21 December against the official documentation; the Terraform passes `terraform validate`. Nothing was run in a real Azure account, so read every plan before you apply it. Where something depends on your own account, the guide gives a check. Tell `shaikhniraj` if the guide is wrong.
+The code and commands were checked on 21 December against the official documentation; the Terraform passes `terraform validate`. Nothing was run in a real Azure account, so read every plan before you apply it. Where something depends on your own account, the guide gives a check. Tell Niraj if the guide is wrong.
 
 ## 0. Overview
 
 | Task | What | Branch | Done when |
 |---|---|---|---|
-| A | Account, tools, budget in code; give `brainstorm8mueen` access | `feat/azure-aks` | Budget exists; Mueen can create a storage account in `cloudcart-azure-data` |
+| A | Account, tools, budget in code; give Mueen access | `feat/azure-aks` | Budget exists; Mueen can create a storage account in `cloudcart-azure-data` |
 | B | AKS cluster with Terraform (destroyed at the end of every session) | `feat/azure-aks` | `kubectl get nodes` shows nodes `Ready` |
 | C | CloudCart on AKS | `feat/azure-aks` | Web page opens; the smoke test passes (after Niraj's routing is ready) |
 | D | Start and destroy scripts | `feat/azure-aks` | `azure-down.ps1` leaves nothing running in the portal |
@@ -27,13 +27,13 @@ scripts/azure-down.ps1
 docs/runbooks/azure-standby-restore.md
 ```
 
-You do **not** create a storage account or a backup container. `brainstorm8mueen` creates them in a resource group you prepare for them (task A, part 2). Your Terraform state is one file (`azure/terraform.tfstate`), holding the budget and the cluster. Because the budget must survive when you destroy the cluster at the end of a session, the destroy script removes only the cluster (`terraform destroy "-target=module.aks"`). Terraform warns that `-target` is for special cases; here it is deliberate.
+You do **not** create a storage account or a backup container. Mueen creates them in a resource group you prepare for them (task A, part 2). Your Terraform state is one file (`azure/terraform.tfstate`), holding the budget and the cluster. Because the budget must survive when you destroy the cluster at the end of a session, the destroy script removes only the cluster (`terraform destroy "-target=module.aks"`). Terraform warns that `-target` is for special cases; here it is deliberate.
 
 ### Rules you must keep (from the team plan)
 
 - Destroy your cluster at the end of every working session.
 - Your cloud account is yours. Never share a password.
-- The repository is public. Never commit a key, token, password, subscription ID, the state bucket name, `*.tfvars`, kubeconfig files or `*.local.yaml` files. If you do by mistake, tell `shaikhniraj` at once: a leaked key must be deleted, not just removed from Git.
+- The repository is public. Never commit a key, token, password, subscription ID, the state bucket name, `*.tfvars`, kubeconfig files or `*.local.yaml` files. If you do by mistake, tell Niraj at once: a leaked key must be deleted, not just removed from Git.
 - If you are stuck for more than two hours, send a message.
 - Run every command from the **root folder of the repository**, in PowerShell.
 - Keep the quotes in `"-target=module.aks"` and `"-chdir=$tf"`. Without them PowerShell splits the first at the dot and passes the second as the literal text `$tf`.
@@ -59,11 +59,11 @@ You do **not** create a storage account or a backup container. `brainstorm8mueen
 - Waiting for the restore script: write the runbook skeleton and practise reading `kubectl describe` output.
 - Read `docs/guides/operations.md` (the backup job and restore script), so you know what will be written into your cloud.
 
-## 2. Task A: account, tools, budget in code, and access for operations
+## 2. Task A: account, tools, budget in code, and access for Mueen
 
 ### Goal and why it matters
 
-You need a safe place to work (an account with a budget alert in code) and you must let the operations owner, `brainstorm8mueen`, create the Azure Blob backup container and reach your cluster. The budget alert protects the free credit: it warns you, it does not stop spending. The access you give must be small, and you remove it after submission.
+You need a safe place to work (an account with a budget alert in code) and you must let Mueen create the Azure Blob backup container and reach your cluster. The budget alert protects the free credit: it warns you, it does not stop spending. The access you give must be small, and you remove it after submission.
 
 ### Prerequisites
 
@@ -103,7 +103,7 @@ You need a safe place to work (an account with a budget alert in code) and you m
    ```
 
    Then open PowerShell in that folder.
-4. State access: follow Part 2 of [state-access.md](../state-access.md). You get an access key and the bucket name from `shaikhniraj` privately. In this guide the bucket name is written `BUCKET_NAME`. Never write it in a file you commit.
+4. State access: follow Part 2 of [state-access.md](../state-access.md). You get an access key and the bucket name from Niraj privately. In this guide the bucket name is written `BUCKET_NAME`. Never write it in a file you commit.
 
 ### Steps (part 1: budget)
 
@@ -273,7 +273,7 @@ You need a safe place to work (an account with a budget alert in code) and you m
 
    `init` ends with "successfully initialized". The plan adds 1 resource (the budget). Type `yes` at `apply`.
 
-### Steps (part 2: access for `brainstorm8mueen`, by 24 Dec)
+### Steps (part 2: access for Mueen, by 24 Dec)
 
 Mueen creates the backup storage account and container in a resource group you prepare. They need only that group, plus access to your cluster later. Do not give them your password or the subscription Owner role. Everything is removed after submission (section 8).
 
@@ -675,7 +675,7 @@ The same Helm chart that runs on AWS runs here, with a small per-cloud settings 
    git check-ignore -v secrets.azure.local.yaml
    ```
 
-   The last command must print a rule that ignores the file. If it prints nothing, **stop** and tell Niraj: the file would be committed. When `brainstorm8mueen`'s Vault scripts are on `main` ([operations.md](operations.md), task 2), use them to make this file for your next new cluster: start Vault, `vault-seed.ps1`, then `vault-render-values.ps1 -Cloud azure`. Postgres takes its passwords only on its **first** start, so change to a new file only together with a fresh cluster (or `helm uninstall` plus `kubectl delete pvc --all -n cloudcart`), never on a running one. Do not pass passwords with `--set`: they stay in your shell history.
+   The last command must print a rule that ignores the file. If it prints nothing, **stop** and tell Niraj: the file would be committed. When Mueen's Vault scripts are on `main` ([operations.md](operations.md), task 2), use them to make this file for your next new cluster: start Vault, `vault-seed.ps1`, then `vault-render-values.ps1 -Cloud azure`. Postgres takes its passwords only on its **first** start, so change to a new file only together with a fresh cluster (or `helm uninstall` plus `kubectl delete pvc --all -n cloudcart`), never on a running one. Do not pass passwords with `--set`: they stay in your shell history.
 
 3. Install the chart:
 
@@ -878,7 +878,7 @@ Scripts cost nothing. A cluster left running overnight (12 hours) costs about $2
 
 ### Goal and why it matters
 
-If AWS fails, Route 53 sends users to a standby. The standby must have recent data. In phase 1 the AWS cluster dumps the database every 15 minutes into the Blob container that `brainstorm8mueen` created (data at most 15 minutes old: the "RPO"). The restore is run by Mueen with the script `scripts/dr-restore.ps1`, because Mueen holds the bucket credentials. You bring the cluster up, watch, check the result, and write the runbook with the real times.
+If AWS fails, Route 53 sends users to a standby. The standby must have recent data. In phase 1 the AWS cluster dumps the database every 15 minutes into the Blob container that Mueen created (data at most 15 minutes old: the "RPO"). The restore is run by Mueen with the script `scripts/dr-restore.ps1`, because Mueen holds the bucket credentials. You bring the cluster up, watch, check the result, and write the runbook with the real times.
 
 ### Prerequisites
 
@@ -928,7 +928,7 @@ The restore costs only cluster time. Clean up with `azure-down.ps1`; Mueen remov
 
 ### What happens after 30 December
 
-Replication (active-passive) and active-active are planned **after submission** (owner `shaikhniraj`): the standby database will follow AWS continuously. Nothing for you before 30 Dec except keeping the cluster module separate from the app code, as in this guide.
+Replication (active-passive) and active-active are planned **after submission** (by Niraj): the standby database will follow AWS continuously. Nothing for you before 30 Dec except keeping the cluster module separate from the app code, as in this guide.
 
 ### Pull request checklist
 
@@ -945,8 +945,8 @@ Replication (active-passive) and active-active are planned **after submission** 
 | Chart on `main` | Niraj | 22 Dec | Write the cluster code first |
 | Routing (Traefik with a public address) in the chart | Niraj | 25 Dec | Use `kubectl port-forward` |
 | Postgres as a StatefulSet on a volume | Niraj | 25-26 Dec | Restore tests are unreliable until then |
-| Blob container and the backup job | `brainstorm8mueen` | 24-26 Dec | Task E waits |
-| `scripts/dr-restore.ps1` | `brainstorm8mueen` | 26 Dec | Write the runbook skeleton |
+| Blob container and the backup job | Mueen | 24-26 Dec | Task E waits |
+| `scripts/dr-restore.ps1` | Mueen | 26 Dec | Write the runbook skeleton |
 
 ## 8. Final day (30 December)
 
@@ -968,4 +968,4 @@ Follow the shared order in [README.md](README.md), "Final day". Your steps:
    ```
 
    `az resource list` must print nothing before you delete the group. `terraform destroy` without `-target` also removes the budget. The last command must show no `cloudcart` and no `MC_` group. Then remove Mueen's guest user in Microsoft Entra ID, Users.
-5. Tell Niraj that you are finished, so that they delete your AWS state key (only after your last `terraform destroy`). Send your real total cost to `shaikhniraj` for `docs/cost.md`.
+5. Tell Niraj that you are finished, so that they delete your AWS state key (only after your last `terraform destroy`). Send your real total cost to Niraj for `docs/cost.md`.

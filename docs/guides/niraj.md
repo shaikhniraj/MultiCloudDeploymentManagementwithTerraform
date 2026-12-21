@@ -1,6 +1,6 @@
-# Guide for `shaikhniraj`: lead (chart, CI, EKS, access for operations, failover, reviews)
+# Guide for Niraj (`shaikhniraj`): lead (chart, CI, EKS, access for Mueen, failover, reviews)
 
-This is your own task list. It also lists what the teammates wait for from you, with dates, because the other three guides depend on them.
+This is your own task list. It also lists what the teammates wait for from you, with dates, because the guides of Sachin, Mahi and Mueen depend on them.
 
 The code and commands were checked on 21 December against the official documentation; the Terraform passes `terraform validate` and the chart parts pass `helm template`. Nothing was run in a real cloud account, so read every plan before you apply it. The items still marked **to verify** say exactly what to check.
 
@@ -33,34 +33,34 @@ Run every command from the **root folder of the repository**, in PowerShell. Kee
 3. **Fix the container name in the chart.** On `feat/helm-chart`, `charts/cloudcart/templates/orders-service.yaml` has `- name: -service`. Kubernetes refuses a name that starts with `-`, so **every install fails**, although `helm lint` and `helm template` pass. Change it to `- name: orders-service`.
 4. **Message the team** with the decisions in section 2, and tell them: each person destroys their own cluster at the end of every work session.
 5. **Start buying the domain** on 23 December at the latest (needed on 25 December; DNS takes time). The other open point of the team plan is closed: the four GHCR packages are public (checked on 21 Dec without a login).
-6. **Access for `brainstorm8mueen`** (section 6a): ready by 24 Dec.
+6. **Access for Mueen** (section 6a): ready by 24 Dec.
 
 ## 2. Decisions the guides use
 
 | Decision | Used by |
 |---|---|
 | Helm release `cloudcart` in namespace `cloudcart`; install with `values-<cloud>.yaml` and the git-ignored `secrets.<cloud>.local.yaml` | all |
-| Values keys, as they are in the chart: `cloud.name`, `cloud.region`, `web.replicas`, `catalog.replicas`, `orders.replicas`, `orders.readOnly`, `worker.replicas`, `secrets.*`. **Do not rename them** | Azure, GCP |
-| Takeover of a standby: `helm upgrade ... --reuse-values --set orders.readOnly=false` | Azure, GCP, operations |
+| Values keys, as they are in the chart: `cloud.name`, `cloud.region`, `web.replicas`, `catalog.replicas`, `orders.replicas`, `orders.readOnly`, `worker.replicas`, `secrets.*`. **Do not rename them** | Sachin, Mahi |
+| Takeover of a standby: `helm upgrade ... --reuse-values --set orders.readOnly=false` | Sachin, Mahi, Mueen |
 | kubectl context names: `cloudcart-aws`, `cloudcart-azure` (Mueen: `cloudcart-azure-admin`), `cloudcart-gcp`. They hide account and project IDs | all |
-| Postgres Service `postgres`, pod label `app=postgres`, secret `cloudcart-db` with key `POSTGRES_PASSWORD`; Deployments `catalog-service`, `orders-service`, `order-worker`, `web` | operations |
-| The backup CronJob is applied to AWS **only**, by hand, from `k8s/platform/backup/` | operations |
-| Each cloud owner has one Terraform folder and one state (budget plus cluster); the cluster is destroyed with `-target`, so the budget survives | Azure, GCP |
-| `brainstorm8mueen` owns the three backup buckets in `infra/live/ops/` | all |
-| Each cloud owner destroys their own cluster after every session. No scheduled destroy | all |
-| Vault in dev mode in Docker, one per person | operations |
-| Health check and site check use `/api/products/categories` (section 7 says why) | operations, Route 53 |
+| Postgres Service `postgres`, pod label `app=postgres`, secret `cloudcart-db` with key `POSTGRES_PASSWORD`; Deployments `catalog-service`, `orders-service`, `order-worker`, `web` | Mueen |
+| The backup CronJob is applied to AWS **only**, by hand, from `k8s/platform/backup/` | Mueen |
+| Sachin and Mahi each have one Terraform folder and one state (budget plus cluster); the cluster is destroyed with `-target`, so the budget survives | Sachin, Mahi |
+| Mueen owns the three backup buckets in `infra/live/ops/` | all |
+| You, Sachin and Mahi each destroy your own cluster after every session. No scheduled destroy | all |
+| Vault in dev mode in Docker, one per person | Mueen |
+| Health check and site check use `/api/products/categories` (section 7 says why) | Mueen (site check), you (Route 53) |
 
 ## 3. What the teammates wait for
 
 | Needed | For | By |
 |---|---|---|
 | `.gitignore` patterns, state keys | everyone | 21 Dec |
-| Chart on `main`, with the container name fixed | Azure, GCP, operations | 22 Dec |
-| Access for Mueen: the user `mueen-ops` and the boundary policy (section 6a) | operations | 24 Dec |
-| EKS with the app installed, and the EKS access entry for Mueen | operations | 24 Dec |
-| Routing with a public address (section 4) | Azure, GCP, operations | 25 Dec |
-| Scrape annotations | operations | 25 Dec |
+| Chart on `main`, with the container name fixed | Sachin, Mahi, Mueen | 22 Dec |
+| Access for Mueen: the user `mueen-ops` and the boundary policy (section 6a) | Mueen | 24 Dec |
+| EKS with the app installed, and the EKS access entry for Mueen | Mueen | 24 Dec |
+| Routing with a public address (section 4) | Sachin, Mahi, Mueen | 25 Dec |
+| Scrape annotations | Mueen | 25 Dec |
 | Postgres as a StatefulSet on a volume | everyone (restore tests) | 25-26 Dec |
 | Domain and Route 53 | failover test | 25-26 Dec |
 
@@ -347,7 +347,7 @@ The pull request shows `chart-kind` and `infra-ci`, both green. Break something 
 - [ ] Link of a green run, and of a red run you caused on purpose
 - [ ] No secrets (only the throw-away values above); real cost 0
 
-## 6. Task 3: access for `brainstorm8mueen`, then EKS (23-24 Dec)
+## 6. Task 3: access for Mueen, then EKS (23-24 Dec)
 
 ### 6a. Access for Mueen (AWS), by 24 Dec
 
@@ -969,7 +969,7 @@ Zone $0.50 a month (free if deleted within 12 hours), three health checks about 
 
 ## 8. Reviews and the daily routine
 
-Review in this order to unblock people: Azure and GCP budgets (task A), then clusters, then operations (buckets, CronJob).
+Review in this order to unblock people: the budgets of Sachin and Mahi (task A), then their clusters, then Mueen's work (buckets, CronJob).
 
 Review checklist you can paste into comments:
 
@@ -1006,12 +1006,12 @@ Proof: a screenshot of each cost page (account IDs hidden), and of each console 
 | Date | You do |
 |---|---|
 | 21 Dec | Section 1. Finish the chart: container name, routing |
-| 22 Dec | Chart merged; CI workflows. Review the Azure and GCP budget pull requests |
+| 22 Dec | Chart merged; CI workflows. Review the budget pull requests of Sachin and Mahi |
 | 23 Dec | Buy the domain, create the zone; EKS code |
 | 24 Dec | EKS and deploy; access for Mueen (6a) |
 | 25 Dec | Public URL on AWS; scrape annotations; Route 53 records |
 | 25-26 Dec | Postgres StatefulSet; failover test |
-| 27 Dec | Reviews; restore tests with Mueen and the cloud owners; start `docs/cost.md` |
+| 27 Dec | Reviews; restore tests with Mueen, Sachin and Mahi; start `docs/cost.md` |
 | 28 Dec | Game day with everyone (operations.md, task 4, step 5) and failover test; record RTO and RPO |
 | 29 Dec | README, ADRs, runbooks, cost report, demo video |
 | 30 Dec | Submit, then the final day below |
@@ -1023,7 +1023,7 @@ Follow the shared order in [README.md](README.md), "Final day". Your steps:
 1. Submit, and save all evidence.
 2. `terraform -chdir=infra/live/dns destroy`, then `.\scripts\aws-down.ps1`.
 3. **Wait for Mueen's message** that the buckets are destroyed, then remove their access (6a, step 5) and destroy the rest of the AWS folder: `terraform -chdir=infra/live/aws destroy`. It removes the VPC and the storage driver's role.
-4. Wait until all three teammates have finished their last `terraform destroy`. Then delete their state keys and `team.tf` as in [state-access.md](../state-access.md), "Lost keys and clean-up".
+4. Wait until Sachin, Mahi and Mueen have finished their last `terraform destroy`. Then delete their state keys and `team.tf` as in [state-access.md](../state-access.md), "Lost keys and clean-up".
 5. Look at all three consoles together (screenshots), and again two days later at the cost pages.
 6. The state bucket and the budget of `infra/live/bootstrap` cost almost nothing: leave them until the project has been graded. When you delete them, do it last. The bucket has versioning, so S3 deletes it only after you empty it in the console (**Empty** also removes the old versions).
 
@@ -1041,7 +1041,7 @@ Follow the shared order in [README.md](README.md), "Final day". Your steps:
 | `PROJECT_PLAN.md`: health check on `/readyz` | `/api/products/categories` | From outside, `/readyz` reaches the website, not a service |
 | `PROJECT_PLAN.md`: Gateway API routes | Traefik with its rules in a ConfigMap (`traefik.yaml` in the chart) | The same rules as `local/traefik.yml`, and nothing extra to install in the cluster |
 | `PROJECT_PLAN.md` section 5: a `backup-storage` module in each cloud | One folder `infra/live/ops/` with the three buckets | Your decision: Mueen owns the buckets |
-| `PROJECT_PLAN.md`: one `up.ps1` for all | One script per cloud with the same interface | Each owner runs their own; `up.ps1` can call them later |
+| `PROJECT_PLAN.md`: one `up.ps1` for all | One script per cloud with the same interface | You, Sachin and Mahi each run your own; `up.ps1` can call them later |
 | `PROJECT_PLAN.md`: tags `owner`, `env`, `managed-by` | `project` and `managed` | As in `infra/live/aws` |
 
 ## 12. Still marked "to verify" in the guides
