@@ -17,3 +17,13 @@ Capstone_*.docx
 !*.tfvars.example
 .env.*
 !.env.example
+
+# Secrets and local-only files (keys, kubeconfigs, backups)
+*.local.yaml
+*-key.json
+rclone.conf
+kubeconfig*
+*.pem
+tfplan
+local/vault/secrets.json
+local-backups/
