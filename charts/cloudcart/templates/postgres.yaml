@@ -22,13 +22,12 @@ data:
     SQL
 ---
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet              # a pod with a fixed name that keeps its own disk
 metadata:
   name: postgres
 spec:
+  serviceName: postgres        # the Service below gives the pod a stable address
   replicas: 1                  # only one database
-  strategy:
-    type: Recreate             # stop the old pod before starting a new one
   selector:
     matchLabels:
       app: postgres
@@ -45,6 +44,8 @@ spec:
               value: cloudcart
             - name: POSTGRES_USER
               value: postgres
+            - name: PGDATA # a sub-folder, because a fresh disk can hold a lost+found folder that Postgres rejects
+              value: /var/lib/postgresql/data/pgdata
           envFrom:             # load every key of the Secret as a variable
             - secretRef:
                 name: cloudcart-db
@@ -62,8 +63,14 @@ spec:
         - name: init
           configMap:
             name: postgres-init
-        - name: data
-          emptyDir: {}         # temporary: data is lost if the pod is deleted
+  volumeClaimTemplates:       # each pod gets its own permanent disk
+    - metadata:
+        name: data  # same name as the volumeMount above
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
 ---
 apiVersion: v1
 kind: Service
