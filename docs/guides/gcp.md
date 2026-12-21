@@ -1,14 +1,14 @@
-# Guide for `mahidev0`: Google Cloud (GKE, budget, app on GKE, standby restore)
+# Guide for Mahi (`mahidev0`): Google Cloud (GKE, budget, app on GKE, standby restore)
 
-You build the Google Cloud side of CloudCart: a small Kubernetes cluster (GKE), a budget alert, the app running on the cluster, start and destroy scripts, and later a standby database restored from the backups. The backups themselves are not yours: `brainstorm8mueen` owns all three backup buckets (including the Cloud Storage bucket) and the backup job. Your part is to give them controlled access to your Google Cloud project and your cluster (task A, part 2). Read [team-plan.md](../team-plan.md) and [state-access.md](../state-access.md) first. This guide gives every command and the code. Type the code yourself instead of pasting: you will understand it, and you will be asked about it in the viva.
+You build the Google Cloud side of CloudCart: a small Kubernetes cluster (GKE), a budget alert, the app running on the cluster, start and destroy scripts, and later a standby database restored from the backups. The backups themselves are not yours: Mueen owns all three backup buckets (including the Cloud Storage bucket) and the backup job. Your part is to give them controlled access to your Google Cloud project and your cluster (task A, part 2). Read [team-plan.md](../team-plan.md) and [state-access.md](../state-access.md) first. This guide gives every command and the code. Type the code yourself instead of pasting: you will understand it, and you will be asked about it in the viva.
 
-The code and commands were checked on 21 December against the official documentation; the Terraform passes `terraform validate`. Nothing was run in a real Google Cloud project, so read every plan before you apply it. Where something depends on your own account, the guide gives a check. Tell `shaikhniraj` if the guide is wrong.
+The code and commands were checked on 21 December against the official documentation; the Terraform passes `terraform validate`. Nothing was run in a real Google Cloud project, so read every plan before you apply it. Where something depends on your own account, the guide gives a check. Tell Niraj if the guide is wrong.
 
 ## 0. Overview
 
 | Task | What | Done when |
 |---|---|---|
-| A | Project, tools, budget in code; give `brainstorm8mueen` access | Budget exists; Mueen can create a bucket in your project |
+| A | Project, tools, budget in code; give Mueen access | Budget exists; Mueen can create a bucket in your project |
 | B | GKE cluster with Terraform (destroyed at the end of every session) | `kubectl get nodes` shows nodes `Ready` |
 | C | CloudCart on GKE | Web page opens; smoke test passes (after Niraj's routing is ready) |
 | D | Start and destroy scripts | `gcp-down.ps1` leaves nothing running in the console |
@@ -27,13 +27,13 @@ scripts/gcp-down.ps1
 docs/runbooks/gcp-standby-restore.md
 ```
 
-You do **not** create a bucket or a backup service account. `brainstorm8mueen` creates them in your project with the access you give them (task A, part 2). Your Terraform state is one file (`gcp/terraform.tfstate`) holding the budget and the cluster. Because the budget must survive when you destroy the cluster at the end of a session, the destroy script removes only the cluster (`terraform destroy "-target=module.gke"`). Terraform warns that `-target` is for special cases; here it is deliberate.
+You do **not** create a bucket or a backup service account. Mueen creates them in your project with the access you give them (task A, part 2). Your Terraform state is one file (`gcp/terraform.tfstate`) holding the budget and the cluster. Because the budget must survive when you destroy the cluster at the end of a session, the destroy script removes only the cluster (`terraform destroy "-target=module.gke"`). Terraform warns that `-target` is for special cases; here it is deliberate.
 
 ### Rules (from the team plan)
 
 - Destroy your cluster at the end of every working session.
 - Your cloud account is yours. Never share a password.
-- The repository is public. Never commit a key, token, password, project or billing account ID, the state bucket name, `*.tfvars`, `*-key.json`, kubeconfig or `*.local.yaml` files. If you commit one by mistake, tell `shaikhniraj` at once: a leaked key must be deleted, not just removed from Git.
+- The repository is public. Never commit a key, token, password, project or billing account ID, the state bucket name, `*.tfvars`, `*-key.json`, kubeconfig or `*.local.yaml` files. If you commit one by mistake, tell Niraj at once: a leaked key must be deleted, not just removed from Git.
 - If you are stuck for more than two hours, send a message.
 - Run every command from the **root folder of the repository**, in PowerShell.
 - Keep the quotes in `"-target=module.gke"` and `"-chdir=$tf"`. Without them PowerShell splits the first at the dot and passes the second as the literal text `$tf`.
@@ -59,11 +59,11 @@ You do **not** create a bucket or a backup service account. `brainstorm8mueen` c
 - Waiting for the restore script: write the runbook skeleton.
 - Read `docs/guides/operations.md` (the backup job and restore script) so you know what lands in your project.
 
-## 2. Task A: project, tools, budget in code, and access for operations
+## 2. Task A: project, tools, budget in code, and access for Mueen
 
 ### Goal and why it matters
 
-A safe place to work (a project with a budget alert in code) and a controlled way for the operations owner, `brainstorm8mueen`, to create the Cloud Storage backup bucket and reach your cluster. The budget alert warns you; it does not stop spending. The access you give is small, and you remove it after submission.
+A safe place to work (a project with a budget alert in code) and a controlled way for Mueen to create the Cloud Storage backup bucket and reach your cluster. The budget alert warns you; it does not stop spending. The access you give is small, and you remove it after submission.
 
 ### Prerequisites
 
@@ -295,7 +295,7 @@ A safe place to work (a project with a budget alert in code) and a controlled wa
 
    The plan adds 1 resource (the budget). Type `yes` at apply.
 
-### Steps (part 2: access for `brainstorm8mueen`, by 24 Dec)
+### Steps (part 2: access for Mueen, by 24 Dec)
 
 Mueen creates the backup bucket, a bucket-only service account and its key in your project, and later runs `kubectl` on your cluster. Do not give Mueen the Owner role or your password. Everything is removed after submission (section 8).
 
@@ -313,7 +313,7 @@ Mueen creates the backup bucket, a bucket-only service account and its key in yo
    In order: create the bucket; create the backup service account; create its key; use `kubectl` on the cluster; use your project for API calls. `roles/container.admin` is used (not `container.developer`) because the Prometheus install creates cluster roles. Each command prints the policy; Mueen's email must appear. Send them your project ID privately.
 
    These roles are wide for the service accounts of this project, so use a project that contains **nothing but CloudCart**, and remove the roles on 30 Dec (section 8). The backup job itself gets a key for one bucket only.
-3. If creating a service-account key is refused ("organization policy"), tell `shaikhniraj`: Google organisations created since May 2024 block service-account keys by default. A project of a personal Gmail account normally has no organisation. The fix is to turn off the policy `iam.disableServiceAccountKeyCreation` for this project (organisation administrator only).
+3. If creating a service-account key is refused ("organization policy"), tell Niraj: Google organisations created since May 2024 block service-account keys by default. A project of a personal Gmail account normally has no organisation. The fix is to turn off the policy `iam.disableServiceAccountKeyCreation` for this project (organisation administrator only).
 
 ### Check that it is done
 
@@ -832,7 +832,7 @@ Scripts cost nothing. A cluster left overnight costs about $0.7-1.5: always run 
 
 ### Goal and why it matters
 
-If AWS fails, Route 53 sends users to a standby. The standby must have recent data. In phase 1 the AWS cluster dumps the database every 15 minutes into the bucket that `brainstorm8mueen` created in your project (data at most 15 minutes old: the "RPO"). The restore is run by Mueen with `scripts/dr-restore.ps1`, because Mueen holds the bucket credentials. You bring the cluster up, watch, check the result, and write the runbook with the real times.
+If AWS fails, Route 53 sends users to a standby. The standby must have recent data. In phase 1 the AWS cluster dumps the database every 15 minutes into the bucket that Mueen created in your project (data at most 15 minutes old: the "RPO"). The restore is run by Mueen with `scripts/dr-restore.ps1`, because Mueen holds the bucket credentials. You bring the cluster up, watch, check the result, and write the runbook with the real times.
 
 ### Prerequisites
 
@@ -882,7 +882,7 @@ The restore costs only cluster time. Clean up with `gcp-down.ps1`; Mueen removes
 
 ### What happens after 30 December
 
-Replication (active-passive) and active-active are planned **after submission** (owner `shaikhniraj`). Nothing for you before 30 Dec except keeping the cluster module separate from app code, as here.
+Replication (active-passive) and active-active are planned **after submission** (by Niraj). Nothing for you before 30 Dec except keeping the cluster module separate from app code, as here.
 
 ### Pull request checklist
 
@@ -899,8 +899,8 @@ Replication (active-passive) and active-active are planned **after submission** 
 | Chart on `main` | Niraj | 22 Dec | Write cluster code first |
 | Routing (Traefik with a public address) in the chart | Niraj | 25 Dec | Use `kubectl port-forward` |
 | Postgres as a StatefulSet on a volume | Niraj | 25-26 Dec | Restore tests are unreliable until then |
-| Bucket and the backup job | `brainstorm8mueen` | 24-26 Dec | Task E waits |
-| `scripts/dr-restore.ps1` | `brainstorm8mueen` | 26 Dec | Write the runbook skeleton |
+| Bucket and the backup job | Mueen | 24-26 Dec | Task E waits |
+| `scripts/dr-restore.ps1` | Mueen | 26 Dec | Write the runbook skeleton |
 
 ## 8. Final day (30 December)
 
@@ -923,4 +923,4 @@ Follow the shared order in [README.md](README.md), "Final day". Your steps:
    ```
 
    (`terraform destroy` without `-target` also removes the budget.) The last two commands must show no `cloudcart` bucket and no `cloudcart-backup-job`. Anything left: tell Mueen, or delete it in the console.
-5. Tell Niraj that you are finished, so that they delete your AWS state key (only after your last `terraform destroy`). Send your real total cost to `shaikhniraj` for `docs/cost.md`.
+5. Tell Niraj that you are finished, so that they delete your AWS state key (only after your last `terraform destroy`). Send your real total cost to Niraj for `docs/cost.md`.

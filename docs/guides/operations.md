@@ -1,8 +1,8 @@
-# Guide for `brainstorm8mueen`: Operations (backups, restore, Vault, monitoring, alerts)
+# Guide for Mueen (`brainstorm8mueen`): Operations (backups, restore, Vault, monitoring, alerts)
 
 You make CloudCart safe to run: the database is backed up every 15 minutes into all three clouds, you can restore it (and prove it), secrets are kept in Vault, and Grafana tells the team in Slack when something breaks. Read [team-plan.md](../team-plan.md) and [state-access.md](../state-access.md) first. This guide gives every command and the code. Type the code yourself instead of pasting: you will understand it, and you will be asked about it in the viva.
 
-The code and commands were checked on 21 December against the official documentation; the Terraform passes `terraform validate`. Nothing was run in a real cloud account, so read every plan before you apply it. The few items still marked **to verify** say exactly what to check. Tell `shaikhniraj` if the guide is wrong.
+The code and commands were checked on 21 December against the official documentation; the Terraform passes `terraform validate`. Nothing was run in a real cloud account, so read every plan before you apply it. The few items still marked **to verify** say exactly what to check. Tell Niraj if the guide is wrong.
 
 ## 0. Overview
 
@@ -10,7 +10,7 @@ The code and commands were checked on 21 December against the official documenta
 |---|---|---|---|
 | 1 | Backup and restore on Docker Compose, with a test script | `feat/backup-restore` | Test script prints PASS: counts match after a restore |
 | 2 | Vault on your laptop, seed and read scripts | `feat/backup-restore` | A script writes the database passwords to Vault and reads them back |
-| 3A | Create the three backup buckets (S3, Blob, GCS) in Terraform, with access given by the three cloud owners | `feat/ops-buckets` | Three empty buckets exist, each with a key that works for that one bucket only |
+| 3A | Create the three backup buckets (S3, Blob, GCS) in Terraform, with access given by Niraj, Sachin and Mahi | `feat/ops-buckets` | Three empty buckets exist, each with a key that works for that one bucket only |
 | 3 | Backup CronJob: dump every 15 minutes, copy to S3, Blob and GCS | `feat/backup-restore` | A dump exists in all three buckets, new every 15 minutes |
 | 4 | Restore script and a tested restore on another cloud | `feat/backup-restore` | Restored data on Azure or GCP matches AWS; times written down |
 | 5 | Prometheus agent on each cluster sending to Grafana Cloud | `feat/monitoring` | A dashboard shows data from all three clouds |
@@ -32,12 +32,12 @@ k8s/platform/monitoring/dashboard.json         exported dashboard (task 5)
 infra/live/ops/                                the three backup buckets (task 3A) and the Grafana alerts (task 6): ONE folder, ONE state, key ops/terraform.tfstate
 ```
 
-Never edit `charts/`: the chart belongs to `shaikhniraj`. The CronJob lives in `k8s/platform/` and is applied with `kubectl` only to AWS.
+Never edit `charts/`: the chart belongs to Niraj. The CronJob lives in `k8s/platform/` and is applied with `kubectl` only to AWS.
 
 ### Rules you must keep
 
 - The backup CronJob runs **only on AWS (EKS)**. If a standby cluster ran it, it would upload its own nearly empty database over the real backups.
-- The repository is public. Never commit keys, tokens, SAS URLs, webhook URLs, passwords, the state bucket name, `*.tfvars`, `*-key.json`, `*.local.yaml`, `local/vault/secrets.json`, or an `rclone.conf`. You create the bucket keys yourself (task 3A); other teammates only give you access, privately. If you commit a secret by mistake, tell `shaikhniraj` at once: it must be deleted, not just removed from Git.
+- The repository is public. Never commit keys, tokens, SAS URLs, webhook URLs, passwords, the state bucket name, `*.tfvars`, `*-key.json`, `*.local.yaml`, `local/vault/secrets.json`, or an `rclone.conf`. You create the bucket keys yourself (task 3A); Niraj, Sachin and Mahi only give you access, privately. If you commit a secret by mistake, tell Niraj at once: it must be deleted, not just removed from Git.
 - After every restart of the AWS cluster, **restore first, then start the CronJob** (task 3, "Order after every EKS restart"). A CronJob on a fresh cluster would copy an empty database over `latest.dump`.
 - Every `kubectl` and `helm` command names its cluster (`--context` or `--kube-context`), because you work with three clusters.
 - Run every command from the **root folder of the repository**. Keep the quotes in arguments such as `"-target=aws_iam_user_policy.backup"` and `"-field=$name"`: PowerShell breaks them without quotes.
@@ -48,10 +48,10 @@ Never edit `charts/`: the chart belongs to `shaikhniraj`. The CronJob lives in `
 | Date | You do | You need from others |
 |---|---|---|
 | 21-22 Dec | Install tools, task 1 (Compose backup and restore test). Start task 2 (Vault) | Chart on `main` (22 Dec, Niraj) |
-| 23-24 Dec | Task 2 done. Task 3: write the CronJob and test it on a local kind cluster. Task 3A: ask the three owners for access (section 4A) | Access to create a bucket plus use the cluster: from Niraj (AWS), `sachindew077-byte` (Azure), `mahidev0` (GCP), all by 24 Dec. EKS running (24 Dec) |
+| 23-24 Dec | Task 2 done. Task 3: write the CronJob and test it on a local kind cluster. Task 3A: ask Niraj, Sachin and Mahi for access (section 4A) | Access to create a bucket plus use the cluster: from Niraj (AWS), Sachin (Azure), Mahi (GCP), all by 24 Dec. EKS running (24 Dec) |
 | 25-26 Dec | Task 3 on AWS: dumps reach all three buckets. Task 5: Grafana Cloud, Prometheus on each cluster. Start task 6 (Slack, alerts) | Pod scrape annotations in the chart (25 Dec). Postgres on a persistent volume (25-26 Dec). Public URL (25 Dec) |
 | 26 Dec | Finish `dr-restore.ps1` (you run it yourself on the standby clusters) | |
-| 27 Dec | Task 4: restore test on Azure and GCP, runbook | Azure and GCP clusters up, each owner at the keyboard to bring the cluster up and down |
+| 27 Dec | Task 4: restore test on Azure and GCP, runbook | Azure and GCP clusters up, Sachin and Mahi at the keyboard to bring their clusters up and down |
 | 28 Dec | Everyone: restore tests, record the times | |
 | 29 Dec | Documents, cost report, demo video | |
 | 30 Dec | Submit, then clean up (section 11) | |
@@ -425,17 +425,17 @@ Free. Stop and delete: `docker rm -f cloudcart-vault`.
 
 ### Goal and why it matters
 
-The backups must live in three different clouds, and the buckets must not be created by the people whose clusters are being backed up. You own all three buckets. Each is described in Terraform in one folder, `infra/live/ops/`, with one state file (`ops/terraform.tfstate`). The cloud owners give you **temporary** permission in their own account (privately, never committed). The backup job then gets a key that works for **one bucket only**. After the submission, all your access is removed.
+The backups must live in three different clouds, and the buckets must not be created by the people whose clusters are being backed up. You own all three buckets. Each is described in Terraform in one folder, `infra/live/ops/`, with one state file (`ops/terraform.tfstate`). Niraj, Sachin and Mahi give you **temporary** permission, each in their own cloud account (privately, never committed). The backup job then gets a key that works for **one bucket only**. After the submission, all your access is removed.
 
 ### What you ask for, and from whom
 
-Send each owner this list on 21 or 22 Dec. Ask for it by 24 Dec.
+Send Niraj, Sachin and Mahi their part of this list on 21 or 22 Dec. Ask for it by 24 Dec.
 
 | From | What to ask | What it allows |
 |---|---|---|
-| `shaikhniraj` (AWS) | The key of the IAM user `mueen-ops`, which can create one S3 bucket and one IAM user; plus an EKS access entry for you on the CloudCart cluster | The S3 bucket and `kubectl` on EKS |
-| `sachindew077-byte` (Azure) | Your email invited as a guest in the tenant; Contributor on the resource group `cloudcart-azure-data` only; the role "Azure Kubernetes Service Cluster Admin Role" on the AKS cluster; the tenant ID and the subscription ID | The storage account and `kubectl` on AKS |
-| `mahidev0` (GCP) | Your Google account added to the project with roles to create a bucket, a service account and its key, and use GKE (five roles, listed in `gcp.md`, task A part 2); the project ID | The bucket, the service account and `kubectl` on GKE |
+| Niraj (AWS) | The key of the IAM user `mueen-ops`, which can create one S3 bucket and one IAM user; plus an EKS access entry for you on the CloudCart cluster | The S3 bucket and `kubectl` on EKS |
+| Sachin (Azure) | Your email invited as a guest in the tenant; Contributor on the resource group `cloudcart-azure-data` only; the role "Azure Kubernetes Service Cluster Admin Role" on the AKS cluster; the tenant ID and the subscription ID | The storage account and `kubectl` on AKS |
+| Mahi (GCP) | Your Google account added to the project with roles to create a bucket, a service account and its key, and use GKE (five roles, listed in `gcp.md`, task A part 2); the project ID | The bucket, the service account and `kubectl` on GKE |
 
 They do this with the commands in their own guides. You never receive anybody's password: on Azure and Google you sign in with your own account, on AWS you get a separate user with its own key. If anything is missing, the error names the missing permission; copy it into your message.
 
@@ -700,7 +700,7 @@ Section 2 done; state access works (Part 2 of [state-access.md](../state-access.
    terraform -chdir=infra/live/ops plan
    ```
 
-   If one cloud's access comes late, go on with the other two; the backup job needs all three only at the end (see "Azure or Google is late" under Common errors).
+   If one cloud's access comes late, go on with the other two; the backup job needs all three only at the end (see "Access from Sachin or Mahi is late" under Common errors).
 
 8. Create the credentials for the job **outside the repository and outside the state**. Keep the files in a folder such as `$env:USERPROFILE\cloudcart-secrets`:
 
@@ -755,7 +755,7 @@ Section 2 done; state access works (Part 2 of [state-access.md](../state-access.
 
     The first command prints no `403`; the list of all buckets must fail with `403`.
 
-11. Connect `kubectl` to the clusters. Each owner tells you when a cluster is up; repeat the command after every restart of that cluster:
+11. Connect `kubectl` to the clusters. Niraj (EKS), Sachin (AKS) and Mahi (GKE) tell you when their cluster is up; repeat the command after every restart of that cluster:
 
     ```powershell
     aws eks update-kubeconfig --region us-east-1 --name cloudcart-aws --alias cloudcart-aws --profile cloudcart-ops
@@ -794,10 +794,10 @@ Section 2 done; state access works (Part 2 of [state-access.md](../state-access.
 
 | Error | Cause and fix |
 |---|---|
-| Azure or Google is late | Apply the clouds you have with `-target`. In `cronjob.yaml` (task 3) take the missing destination out of the `for dest in` line for now, and put it back later |
+| Access from Sachin or Mahi is late | Apply the clouds you have with `-target`. In `cronjob.yaml` (task 3) take the missing destination out of the `for dest in` line for now, and put it back later |
 | `AccessDenied` on `iam:CreateUser` | The `permissions_boundary` line is missing or misspelt, or Niraj has not created the policy `cloudcart-backup-boundary` yet |
 | `AuthorizationFailed` on the Azure resource group | Contributor was given on the wrong scope. Ask for it on `cloudcart-azure-data` |
-| `Error 403` on `storage.buckets.create` | The GCP role is missing; copy the message to `mahidev0` |
+| `Error 403` on `storage.buckets.create` | The GCP role is missing; copy the message to Mahi |
 | `BucketAlreadyExists` or `409` | Names are global: change `bucket_suffix` |
 | `The storage account name is invalid` | Only 3-24 lowercase letters and digits |
 | `Error acquiring the state lock` | Someone else is applying, or a failed run left `ops/terraform.tfstate.tflock`. Wait; if sure no one runs, `terraform force-unlock LOCK_ID` |
@@ -827,7 +827,7 @@ az storage account list --resource-group cloudcart-azure-data -o table
 gcloud storage ls gs://cloudcart-backups-SUFFIX
 ```
 
-Then ask the three owners to remove your access (they have the commands) and delete the folder `$env:USERPROFILE\cloudcart-secrets`.
+Then ask Niraj, Sachin and Mahi to remove your access (they have the commands) and delete the folder `$env:USERPROFILE\cloudcart-secrets`.
 
 ### Branch and pull request
 
@@ -851,7 +851,7 @@ Every 15 minutes a Kubernetes job on the **AWS** cluster dumps Postgres and copi
 | Item | From | By |
 |---|---|---|
 | The three buckets and their one-bucket credentials | **You** (task 3A) | 24 Dec |
-| EKS cluster with CloudCart installed, namespace `cloudcart`, secret `cloudcart-db`, service `postgres` | `shaikhniraj` | 24 Dec |
+| EKS cluster with CloudCart installed, namespace `cloudcart`, secret `cloudcart-db`, service `postgres` | Niraj | 24 Dec |
 
 You created the credentials yourself in task 3A and stored them in Vault. If you restarted Vault since then, run `.\scripts\vault-seed.ps1` again.
 
@@ -1133,11 +1133,11 @@ A backup is only worth something if you can restore it, fast, and you have proof
 
 ### Prerequisites
 
-Task 3 working (dumps in the buckets). You run this script yourself, from your laptop, against the standby clusters, with the cluster access that `sachindew077-byte` and `mahidev0` gave you in task 3A. Your Vault holds all three bucket credentials. At least one standby cluster must be up: the owner runs `azure-up.ps1` or `gcp-up.ps1` while you work and tells you when it is ready, then destroys it when you have finished. Vault seeded.
+Task 3 working (dumps in the buckets). You run this script yourself, from your laptop, against the standby clusters, with the cluster access that Sachin and Mahi gave you in task 3A. Your Vault holds all three bucket credentials. At least one standby cluster must be up: Sachin runs `azure-up.ps1`, or Mahi runs `gcp-up.ps1`, tells you when it is ready, and destroys it when you have finished. Vault seeded.
 
 ### Steps
 
-1. `scripts/dr-restore.ps1` (due **26 Dec**: the Azure and GCP owners need it). It runs a Kubernetes Job in the target cluster: an init container (rclone) downloads the dump, then `pg_restore` loads it. The app is stopped during the restore, then started again.
+1. `scripts/dr-restore.ps1` (due **26 Dec**: Sachin and Mahi need it). It runs a Kubernetes Job in the target cluster: an init container (rclone) downloads the dump, then `pg_restore` loads it. The app is stopped during the restore, then started again.
 
    ```powershell
    # Restores the latest database dump from a cloud's bucket into a cluster's Postgres.
@@ -1259,7 +1259,7 @@ Task 3 working (dumps in the buckets). You run this script yourself, from your l
 
    Notes: the names in `$Apps` are the deployment names of the chart. The script works because the standby's chart already created the database roles (`catalog_svc`, `orders_svc`) and tables: `pg_restore` keeps the original owners, so those roles must exist. (The chart creates them in the same way as `local/postgres-init.sh`.)
 
-2. Test it with a real standby cluster (the kind test mode cannot be used: its files disappear with the job). Ask the Azure or Google owner to run their `up` script, connect `kubectl` (task 3A, step 11), then:
+2. Test it with a real standby cluster (the kind test mode cannot be used: its files disappear with the job). Ask Sachin (Azure) or Mahi (Google Cloud) to run their `up` script, connect `kubectl` (task 3A, step 11), then:
 
    ```powershell
    .\scripts\dr-restore.ps1 -Cloud azure -Context cloudcart-azure-admin
@@ -1276,15 +1276,15 @@ Task 3 working (dumps in the buckets). You run this script yourself, from your l
 
    A difference of at most the orders from the last 15 minutes is expected. **Save this output**: when AWS is destroyed on the game day, it is what you compare with.
 
-4. Run the smoke test against the standby to prove that the app works on restored data: `python scripts/smoke_test.py http://EXTERNAL-IP`. A standby is read-only (`orders.readOnly: true`), so the script prints `PASS` lines and then `SKIP  checkout tests`: that is correct. For the takeover, the owner switches read-only off (their guide, task C) and runs it again: now it ends with `All checks passed.`
+4. Run the smoke test against the standby to prove that the app works on restored data: `python scripts/smoke_test.py http://EXTERNAL-IP`. A standby is read-only (`orders.readOnly: true`), so the script prints `PASS` lines and then `SKIP  checkout tests`: that is correct. For the takeover, Sachin or Mahi switches read-only off on their cluster (their guide, task C) and runs it again: now it ends with `All checks passed.`
 
-5. Repeat for the other standby: `.\scripts\dr-restore.ps1 -Cloud gcp -Context cloudcart-gcp`. Then, together with `shaikhniraj` on 28 Dec, run the full game day and write down the time of every step:
+5. Repeat for the other standby: `.\scripts\dr-restore.ps1 -Cloud gcp -Context cloudcart-gcp`. Then, together with Niraj on 28 Dec, run the full game day and write down the time of every step:
 
    1. Place an order on AWS, take a last backup, save the counts and the name of the dump.
    2. Niraj destroys EKS (`aws-down.ps1`). This is the "disaster": start the stopwatch.
-   3. Restore that dump on Azure and compare the counts. The Azure owner switches read-only off; the smoke test must end with `All checks passed.` Stop the stopwatch: this is the **RTO**. The age of the dump at step 2 is the **RPO**.
+   3. Restore that dump on Azure and compare the counts. Sachin switches read-only off; the smoke test must end with `All checks passed.` Stop the stopwatch: this is the **RTO**. The age of the dump at step 2 is the **RPO**.
    4. Niraj rebuilds AWS (`aws-up.ps1`); restore into it as in "Order after every EKS restart".
-   5. **Before** Niraj points the DNS at AWS again, the Azure owner switches read-only back on (their guide, task C). Otherwise orders can still land on Azure.
+   5. **Before** Niraj points the DNS at AWS again, Sachin switches read-only back on (azure.md, task C). Otherwise orders can still land on Azure.
 
    A limit of phase 1 to write in the report: orders placed on Azure after the takeover are **not** copied back to AWS by itself. (By hand: dump Azure and restore that dump on AWS. Replication after 30 Dec solves this.)
 
@@ -1310,7 +1310,7 @@ Task 3 working (dumps in the buckets). You run this script yourself, from your l
 
 ### Cost and clean-up
 
-The restore costs only cluster time. Clean up on each standby, so that no key stays there: `kubectl --context CONTEXT -n cloudcart delete job pg-restore` and `kubectl --context CONTEXT -n cloudcart delete secret restore-remote restore-gcs-key`; the cluster owners destroy their clusters.
+The restore costs only cluster time. Clean up on each standby, so that no key stays there: `kubectl --context CONTEXT -n cloudcart delete job pg-restore` and `kubectl --context CONTEXT -n cloudcart delete secret restore-remote restore-gcs-key`; Sachin and Mahi destroy their clusters.
 
 ### Pull request checklist
 
@@ -1487,7 +1487,7 @@ One dashboard that shows data from **all three clouds** (screenshot), and the se
 
 ### Cost and clean-up
 
-Cost: free (Grafana Cloud free tier) apart from the memory on the cluster nodes (about 0.3 GB per cluster). Clean up: `helm uninstall prometheus -n monitoring --kube-context CONTEXT`, then the cluster owner destroys the cluster. Nothing creates disks or load balancers.
+Cost: free (Grafana Cloud free tier) apart from the memory on the cluster nodes (about 0.3 GB per cluster). Clean up: `helm uninstall prometheus -n monitoring --kube-context CONTEXT`, then Niraj, Sachin or Mahi destroys their cluster. Nothing creates disks or load balancers.
 
 ### Pull request checklist (`feat/monitoring`)
 
@@ -1784,7 +1784,7 @@ This removes the alerts; the buckets stay until the very end. Then delete the sy
 
 | Phase | Your job |
 |---|---|
-| 1 Backup and restore (before 30 Dec) | Tasks 3A, 3 and 4. You deliver the buckets, the CronJob, the restore script (`dr-restore.ps1`), the tested restore and the runbook. You run the restore yourself on each standby cluster while its owner has it up |
+| 1 Backup and restore (before 30 Dec) | Tasks 3A, 3 and 4. You deliver the buckets, the CronJob, the restore script (`dr-restore.ps1`), the tested restore and the runbook. You run the restore yourself on each standby cluster while Sachin or Mahi has it up |
 | After 30 Dec (not part of the submission) | Active-passive replication, active-active and the failover strategy script move to after the deadline. When they start: the dumps **stay** (replication is not a backup: a deleted table is deleted on the replicas too); the CronJob's database host becomes a parameter (`PGHOST`) because CloudNativePG names its service `<cluster>-rw`; add a Grafana alert for replication lag |
 
 Do not start anything for phases 2 and 3 before the submission.
@@ -1797,8 +1797,8 @@ Do not start anything for phases 2 and 3 before the submission.
 | `.gitignore` with `*.local.yaml`, `local/vault/secrets.json`, `*-key.json`, `local-backups/`, `rclone.conf`, `kubeconfig*` | Niraj | 21 Dec | Do not create real secret files before it |
 | Key of `mueen-ops`, the policy `cloudcart-backup-boundary`, access to EKS | Niraj | 24 Dec | Test with the local mode |
 | EKS cluster | Niraj | 24 Dec | Test on kind |
-| Access to create a storage account in the resource group `cloudcart-azure-data` plus the cluster role | `sachindew077-byte` | 24 Dec | Test two clouds first |
-| Access to create a bucket and a service account in the project, plus cluster access | `mahidev0` | 24 Dec | Same |
+| Access to create a storage account in the resource group `cloudcart-azure-data` plus the cluster role | Sachin | 24 Dec | Test two clouds first |
+| Access to create a bucket and a service account in the project, plus cluster access | Mahi | 24 Dec | Same |
 | Postgres as a StatefulSet (persistent volume), right after the catalog service | Niraj | 25-26 Dec | Restore tests are unreliable until then |
 | Pod scrape annotations (`prometheus.io/*`) in the chart | Niraj | 25 Dec | Use the fallback scrape job |
 | Public address / domain | Niraj | 25 Dec | Use the load balancer address |
@@ -1808,8 +1808,8 @@ Do not start anything for phases 2 and 3 before the submission.
 Follow the shared order in [README.md](README.md), "Final day". Your steps:
 
 1. Save the evidence: dashboard, Slack alerts, restore numbers, the listing of the three buckets, the usage page of Grafana.
-2. The cluster owners destroy their clusters; your CronJob, Prometheus and secrets disappear with them. Switch the synthetic check off first.
+2. Niraj, Sachin and Mahi destroy their clusters; your CronJob, Prometheus and secrets disappear with them. Switch the synthetic check off first.
 3. Destroy the alerts (task 6, clean-up).
-4. Destroy the buckets, the backup users and their keys (task 3A, clean-up), and check that nothing is left. **The owners must not remove your access before this is done.**
-5. Revoke the Grafana token, the metrics token and the Slack webhook. Tell `shaikhniraj`, `sachindew077-byte` and `mahidev0` that you are finished, so that they remove your access. Then delete your copies: `docker rm -f cloudcart-vault`, `local/vault/secrets.json`, all `*.local.yaml` files, the folder `$env:USERPROFILE\cloudcart-secrets`, and the profiles `cloudcart-ops` and `cloudcart-state` in `$env:USERPROFILE\.aws`.
-6. Send your real total cost to `shaikhniraj` for `docs/cost.md`.
+4. Destroy the buckets, the backup users and their keys (task 3A, clean-up), and check that nothing is left. **Niraj, Sachin and Mahi must not remove your access before this is done.**
+5. Revoke the Grafana token, the metrics token and the Slack webhook. Tell Niraj, Sachin and Mahi that you are finished, so that they remove your access. Then delete your copies: `docker rm -f cloudcart-vault`, `local/vault/secrets.json`, all `*.local.yaml` files, the folder `$env:USERPROFILE\cloudcart-secrets`, and the profiles `cloudcart-ops` and `cloudcart-state` in `$env:USERPROFILE\.aws`.
+6. Send your real total cost to Niraj for `docs/cost.md`.
