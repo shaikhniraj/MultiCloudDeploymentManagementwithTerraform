@@ -20,6 +20,9 @@ cloud:
 orders:
   replicas: 2 # number of copies running
   readOnly: false # true blocks new orders (used during disaster recovery drills)
+worker:
+  replicas: 1 # one copy is enough for now
+  failRate: 0 # 0.3 would fail 30% of orders on purpose, to demo retries
 
   # Database passwords. Keep these EMPTY here; they are passed in at install time.
 secrets:
