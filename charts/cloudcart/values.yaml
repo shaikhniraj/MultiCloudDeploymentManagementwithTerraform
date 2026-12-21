@@ -6,7 +6,7 @@
 # Where the images are stored.
 registry: ghcr.io/shaikhniraj
 # Which build to run: the commit ID that CI used to tag the images.
-tag: 86e8634f225377af3c7d8527aead31be47d48ba2 
+tag: 66380b8c85de7b8a5d3b775a7481fb56821374c9 
 # How much detail the services log.
 logLevel: INFO
 
