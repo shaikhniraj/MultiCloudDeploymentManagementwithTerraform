@@ -12,7 +12,7 @@ metadata:
   annotations: 
     storageclass.kubernetes.io/is-default-class: "true"   # the Postgres claim uses the default
 provisioner: ebs.csi.aws.com
-paramerters:
+parameters:
   type: gp3
   encrypted: "true"
 reclaimPolicy: Delete # no leftover disks (and no leftover cost) after a destroy

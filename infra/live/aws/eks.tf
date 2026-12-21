@@ -39,7 +39,7 @@ data "aws_iam_policy_document" "ebs_csi_assume" {
     actions = ["sts:AssumeRole", "sts:TagSession"]
     principals {
       type        = "Service"
-      identifiers = ["pod.eks.amazonaws.com"] # EKS Pod Identity
+      identifiers = ["pods.eks.amazonaws.com"] # EKS Pod Identity
     }
   }
 }
