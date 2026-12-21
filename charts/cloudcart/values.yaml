@@ -12,6 +12,15 @@ catalog:
   replicas: 2 # number of copies running
   cacheTtlSeconds: 60 # cached products expire after this many seconds
 
+# Which cloud this install runs on. Shown in the site footer, so you can see failover.
+cloud:
+  name: aws
+  region: us-east-1
+
+orders:
+  replicas: 2 # number of copies running
+  readOnly: false # true blocks new orders (used during disaster recovery drills)
+
   # Database passwords. Keep these EMPTY here; they are passed in at install time.
 secrets:
   postgresPassword: ""
