@@ -1,0 +1,36 @@
+# -----------------------------------------------------------------------------
+# File:    .github/workflows/infra-ci.yml
+# Author:  Niraj Shaikh
+# Created: 2026-12-22
+# -----------------------------------------------------------------------------
+# Checks the format and syntax of all Terraform code.
+# It creates nothing and needs no cloud login
+
+name: infra-ci
+
+on: 
+  pull_request:
+    paths: ["infra/**",".github/workflows/infra-ci.yml"] # only when these files changes
+
+permissions: 
+  contents: read # Only read allow
+
+jobs: 
+  terraform: 
+    name: terraform fmt + validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10 # stop a stuck run after x minutes
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.15.8" # version we are using
+      - name: Check the format
+        run: terraform fmt -check -diff -recursive infra   # -diff shows what is wrong 
+      - name: Validate every folder in infra/live
+        run: |
+          for dir in infra/live/*/; do
+            echo "== $dir"
+            terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$dir" validate
+          done      
