@@ -144,7 +144,7 @@ jobs:
       - name: Run the smoke test # same script that passed on the k3s cluster
         run: |
           kubectl port-forward -n cloudcart svc/traefik 8080:80 &
-          sleep 5
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://localhost:8080/api/info && break; sleep 1; done  # wait until it answers
           python scripts/smoke_test.py http://localhost:8080
       - name: Show cluster state if something failed
         if: failure()  # runs only when an earlier step failed
