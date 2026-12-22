@@ -19,7 +19,7 @@ terraform {
 
 # How Terraform connects to AWS.
 provider "aws" {
-      region = "us-east-1" # N. Virginia
+  region = "us-east-1" # N. Virginia
   default_tags {       # labels added to every resource automatically
     tags = {
       project = "Cloudcart"
