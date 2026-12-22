@@ -1,6 +1,6 @@
 # CloudCart: Multi-Cloud Deployment and Management with Terraform
 
-Progress review, 19 December 2026.
+Progress review, 22 December 2026.
 
 ## 1. The project in one minute
 
@@ -26,6 +26,7 @@ flowchart LR
 | CI: tests and web build | Done |
 | CI: Docker image build | Done |
 | CI: security scan (Trivy) and SBOM | Done |
+| CI: Terraform format and syntax check | Done, 22 Dec |
 | Publish images to GitHub registry | Done, all 4 images |
 | AWS admin user with MFA | Done |
 | Terraform remote state (S3) | Done |
@@ -33,27 +34,37 @@ flowchart LR
 | AWS network (VPC, 2 public subnets) | Done |
 | Helm chart (tested on k3s and in CI with a smoke test) | Done, 21 Dec |
 | EKS cluster with a permanent Postgres disk | Done, 21 Dec: 11 smoke-test checks passed, destroyed clean |
-| AKS and GKE clusters | To do |
-| DNS failover (Route 53) | To do |
+| AKS cluster (Azure) | In review: pull request 24 |
+| GKE cluster (Google Cloud) | To do |
+| DNS failover (Route 53) | Built, 22 Dec: works with AWS. Switching to another cloud is not tested yet (first test: 23 Dec) |
 | Backups to three clouds and restore test | To do |
 | Grafana dashboards and Slack alerts | To do |
-| Architecture decisions and runbooks | To do |
+| Runbooks | DNS failover done, others to do |
+| Architecture decisions | To do |
 
-In short: the foundation is nearly complete. The clusters, failover and recovery
+In short: the foundation, the Helm chart and the AWS cluster are done, and the DNS
+failover is built. The other two clouds, a real failover test, backups and monitoring
 are still ahead.
 
 ## 4. How it works today
 
 1. I create a branch and make a change.
-2. I open a pull request. GitHub Actions runs 8 checks:
-   3 Python test jobs, 1 web build and 4 image build and scan jobs.
+2. I open a pull request. GitHub Actions runs 9 checks:
+   3 Python test jobs, 1 web build, 4 image build and scan jobs, and 1 Helm install
+   with a smoke test. Changes in `infra` also get a Terraform check.
 3. Only when the checks pass do I squash-merge into `main`.
 4. After the merge, the images are published, tagged with the commit ID.
 
 Infrastructure:
 
 - `infra/live/bootstrap`: state bucket (versioned, encrypted, not public) and budget.
-- `infra/live/aws`: the VPC. Its state is stored in the bucket, with locking.
+- `infra/live/aws`: the VPC and the EKS cluster.
+- `infra/live/dns`: the `cloudcarts.shop` zone, the health checks and the failover records.
+  See the [failover runbook](runbooks/failover.md).
+
+The state of `aws` and `dns` is stored in the bucket, with locking. `scripts/aws-up.ps1`
+creates the cluster, installs the app and updates the DNS. `scripts/aws-down.ps1` removes
+the cluster.
 
 ## 5. Demo steps
 
@@ -61,7 +72,7 @@ Before the review: start Docker Desktop.
 
 1. Start the app: `docker compose up -d`, then open http://localhost:8080 and place an order.
 2. Check it end to end: `python scripts/smoke_test.py`
-3. GitHub: show the Actions run with 8 green checks and the SBOM files.
+3. GitHub: show the Actions run with 9 green checks and the SBOM files.
 4. GitHub: show the merged pull requests.
 5. AWS console (us-east-1): the state bucket, the budget and the `cloudcart-aws` VPC.
 
@@ -75,8 +86,9 @@ then passed. I did not turn off or weaken the scan.
 ## 7. Cost decisions
 
 - No NAT gateway, which saves about 1 USD a day.
-- Spot worker nodes for the clusters (planned).
-- Clusters are destroyed after each session (planned).
+- Spot worker nodes for the AWS cluster.
+- The AWS cluster is destroyed after each session. The DNS zone and health check stay on,
+  for about 1 USD a month.
 - A budget alert from the start.
 
 ## 8. Likely questions
@@ -91,4 +103,5 @@ private subnets.
 
 **What is an SBOM?** A list of every package inside an image.
 
-**What is next?** The Helm chart, tested on a local cluster, then the three clusters.
+**What is next?** The first real failover test from AWS to Azure, then the Google Cloud
+cluster, backups and monitoring.
