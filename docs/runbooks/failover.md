@@ -24,13 +24,13 @@ Invoke-RestMethod http://app.cloudcarts.shop/api/info
 
 ## After every cluster restart
 
-The address of the cluster changes. Put the new one in `infra/live/dns/terraform.tfvars`, then:
+The address of the cluster changes. `aws-up.ps1` puts the new AWS address in the DNS by itself. For the other clouds, run this once with the last line of their start script:
 
 ```powershell
-terraform "-chdir=infra/live/dns" apply
+.\scripts\dns-update.ps1 -Cloud azure -Address IP_ADDRESS
 ```
 
-Do not run this during a takeover: it releases the hold described below.
+It changes one cloud and keeps the others. Do not run `terraform apply` in `infra/live/dns` by hand: without the addresses it removes the records.
 
 ## AWS is down: what to do
 
@@ -42,11 +42,10 @@ DNS moves to the standby by itself. Customers can browse. Orders come back when 
 
 Decide this as a team: going back to AWS afterwards is manual work. The example uses Azure. For Google Cloud, use the context `cloudcart-gcp` and `-Cloud gcp`.
 
-1. Hold AWS out of DNS. Otherwise customers go back to AWS as soon as it recovers, and the new orders are missing there. Nothing listens on port 81, so the check keeps failing:
+1. Hold AWS out of DNS. Otherwise customers go back to AWS as soon as it recovers, and the new orders are missing there. This moves the AWS health check to port 81, where nothing listens, so it keeps failing:
 
    ```powershell
-   $id = aws route53 list-health-checks --query "HealthChecks[?HealthCheckConfig.FullyQualifiedDomainName].Id | [0]" --output text
-   aws route53 update-health-check --health-check-id $id --port 81
+   .\scripts\dns-update.ps1 -AwsTraffic hold
    ```
 
 2. If the AWS cluster still answers, stop its backup job, so that it cannot overwrite the newest backup:
@@ -75,7 +74,7 @@ Decide this as a team: going back to AWS afterwards is manual work. The example 
 
 ## Going back to AWS
 
-1. Start AWS if needed (`.\scripts\aws-up.ps1`). Do not start the backup job yet.
+1. Start AWS if needed (`.\scripts\aws-up.ps1`). It updates the address, but the hold stays. Do not start the backup job yet.
 2. Block orders on the standby, so that no order is lost during the copy:
 
    ```powershell
@@ -84,10 +83,10 @@ Decide this as a team: going back to AWS afterwards is manual work. The example 
 
 3. Dump the standby database and restore it on AWS. This is manual in phase 1. Compare the number of orders on both sides.
 4. Test AWS on its own address: `python scripts/smoke_test.py http://AWS-ADDRESS`
-5. Put the AWS address in `terraform.tfvars` and apply. This also releases the hold (port 81 goes back to 80):
+5. Release the hold:
 
    ```powershell
-   terraform "-chdir=infra/live/dns" apply
+   .\scripts\dns-update.ps1 -AwsTraffic release
    ```
 
 6. Wait about 3 minutes and check that `cloud` is `aws` and `read_only` is `False`.
