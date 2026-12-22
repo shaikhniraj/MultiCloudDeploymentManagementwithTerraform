@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars and edit.
+# terraform.tfvars is ignored by Git.
+alert_email   = "you@example.com"
+budget_amount = 2700
