@@ -6,7 +6,7 @@
 # Measures the DNS failover time. Usage: .\scripts\failover-test.ps1 -Domain example.com
 param(
     [Parameter(Mandatory)][string]$Domain,
-    [string]$Contect = "cloudcart-aws",
+    [string]$Context = "cloudcart-aws",
     [int]$TimeoutSeconds = 600
 )
 
