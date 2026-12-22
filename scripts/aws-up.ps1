@@ -49,4 +49,13 @@ for ($i = 0; $i -lt 30; $i++) {
     if ($found) { $address = ($found -split " ")[0]; break }
     Start-Sleep -Seconds 10
 }
+# Put the new address in the DNS. If that fails the cluster still runs, so warn and end with exit code 1.
+$dnsOk = $false
+if ($address -ne "none") {
+    & "$PSScriptRoot\dns-update.ps1" -Cloud aws -Address $address -Bucket $Bucket
+    $dnsOk = ($LASTEXITCODE -eq 0)
+}
+if (-not $dnsOk) { Write-Warning "The DNS was NOT updated. The cluster is running: run dns-update.ps1 by hand." }
+
 Write-Output $address
+if (-not $dnsOk) { exit 1 }
