@@ -8,24 +8,24 @@
 
 # Settings for Terraform itself.
 terraform {
-    required_version = ">= 1.5.0" # oldest Terraform version allowed to run this
-    required_providers {
-        aws = {
-            source = "hashicorp/aws" # where the AWS plugin is downloaded from
-            version = ">= 6.0"       # version 6.0 or newer
-        }
+  required_version = ">= 1.5.0" # oldest Terraform version allowed to run this
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws" # where the AWS plugin is downloaded from
+      version = ">= 6.0"        # version 6.0 or newer
     }
+  }
 }
 
 # How Terraform connects to AWS.
 provider "aws" {
-    region = "us-east-1" # N. Virginia
-    default_tags{        # labels added to every resource automatically
-        tags= {
-            project = "Cloudcart"
-            managed = "terraform"
-        }
+  region = "us-east-1" # N. Virginia
+  default_tags {       # labels added to every resource automatically
+    tags = {
+      project = "Cloudcart"
+      managed = "terraform"
     }
+  }
 }
 
 # "data" only reads information: here, the account you are logged in to.
@@ -35,58 +35,58 @@ data "aws_caller_identity" "current" {}
 
 # The S3 bucket that holds the state files.
 resource "aws_s3_bucket" "state" {
-    bucket = "cloudcart-terraform-state-${data.aws_caller_identity.current.account_id}"
+  bucket = "cloudcart-terraform-state-${data.aws_caller_identity.current.account_id}"
 
 }
 
 # Keep old versions of each file, so a damaged state file can be restored.
 resource "aws_s3_bucket_versioning" "state" {
-    bucket = aws_s3_bucket.state.id # which bucket this setting belongs to
-    versioning_configuration {
-        status = "Enabled"
-    }
+  bucket = aws_s3_bucket.state.id # which bucket this setting belongs to
+  versioning_configuration {
+    status = "Enabled"
+  }
 }
 
 # Encrypt everything stored in the bucket, because state can contain secrets.
 resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
-    bucket = aws_s3_bucket.state.id
-    rule {
-        apply_server_side_encryption_by_default {
-            sse_algorithm = "AES256" # encryption with keys managed by S3
-        }
+  bucket = aws_s3_bucket.state.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256" # encryption with keys managed by S3
     }
+  }
 }
 
 # Block every way of making the bucket public.
 resource "aws_s3_bucket_public_access_block" "state" {
-    bucket = aws_s3_bucket.state.id
-    block_public_acls       = true # reject new public access lists
-    block_public_policy     = true # reject new public bucket policies
-    ignore_public_acls      = true # ignore any public access lists that exist
-    restrict_public_buckets = true # limit access even if a public policy exists
+  bucket                  = aws_s3_bucket.state.id
+  block_public_acls       = true # reject new public access lists
+  block_public_policy     = true # reject new public bucket policies
+  ignore_public_acls      = true # ignore any public access lists that exist
+  restrict_public_buckets = true # limit access even if a public policy exists
 }
 
 # Printed after apply: the bucket name, needed for "terraform init" elsewhere.
 output "state_bucket" {
-    value = aws_s3_bucket.state.bucket
+  value = aws_s3_bucket.state.bucket
 }
 
 
 # Input value. It is set in terraform.tfvars, which Git ignores.
 variable "alert_email" {
-    type = string
-    description = "Email address that receives budget alerts"
+  type        = string
+  description = "Email address that receives budget alerts"
 }
 
 # Monthly spending limit with email warnings. It warns; it does not stop spending.
 resource "aws_budgets_budget" "monthly" {
-  name = "cloudcart-monthly"
-  budget_type = "COST"   # track money spent
+  name         = "cloudcart-monthly"
+  budget_type  = "COST" # track money spent
   limit_amount = "5"
-  limit_unit = "USD"
-  time_unit = "MONTHLY"  # resets every month
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY" # resets every month
 
-#Email when budget exceeds 80% of the limit
+  #Email when budget exceeds 80% of the limit
   notification {
     comparison_operator        = "GREATER_THAN"
     threshold                  = 80
