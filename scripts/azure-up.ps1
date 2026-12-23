@@ -51,6 +51,10 @@ az aks get-credentials `
 
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
+# Show the real region in the app, whichever one was used.
+$region = az aks show --resource-group cloudcart-azure-rg --name cloudcart-azure --query location -o tsv
+if ($LASTEXITCODE -ne 0) { exit 1 }
+
 # 4. Install or upgrade CloudCart.
 helm upgrade --install cloudcart charts/cloudcart `
     --namespace cloudcart `
@@ -58,6 +62,7 @@ helm upgrade --install cloudcart charts/cloudcart `
     --kube-context $Context `
     -f charts/cloudcart/values-azure.yaml `
     -f $SecretsFile `
+    --set "cloud.region=$region" `
     --wait `
     --timeout 10m
 

@@ -88,3 +88,9 @@ resource "azurerm_role_assignment" "ops_cluster_admin" {
   role_definition_name = "Azure Kubernetes Service Cluster Admin Role"
   principal_id         = var.ops_user_object_id
 }
+# The cluster's own identity must be able to use our subnet (nodes and load balancers).
+resource "azurerm_role_assignment" "cluster_network" {
+  scope                = azurerm_subnet.nodes.id
+  role_definition_name = "Network Contributor"
+  principal_id         = azurerm_kubernetes_cluster.this.identity[0].principal_id
+}

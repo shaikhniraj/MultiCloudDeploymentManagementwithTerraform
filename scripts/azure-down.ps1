@@ -29,6 +29,7 @@ if ($LASTEXITCODE -ne 0 -or -not $env:ARM_SUBSCRIPTION_ID) {
 az aks get-credentials `
     --resource-group cloudcart-azure-rg `
     --name cloudcart-azure `
+        --context $Context `
     --overwrite-existing
 
 if ($LASTEXITCODE -eq 0) {
