@@ -1,0 +1,15 @@
+
+# CloudCart GCP configuration template
+# Copy this file to terraform.tfvars and replace placeholders.
+# Never commit the actual terraform.tfvars file.
+
+project_id      = "YOUR_GCP_PROJECT_ID"
+billing_account = "YOUR_BILLING_ACCOUNT_ID"
+
+# GCP location
+region = "us-central1"
+zone   = "us-central1-a"
+
+# Monthly budget configuration
+currency     = "INR"
+budget_units = "2700"
