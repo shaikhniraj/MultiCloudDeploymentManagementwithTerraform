@@ -1,0 +1,18 @@
+# CloudCart GCP standby configuration
+
+web:
+  replicas: 1
+
+catalog:
+  replicas: 1
+
+orders:
+  replicas: 1
+  readOnly: true
+
+worker:
+  replicas: 1
+
+cloud:
+  name: gcp
+  region: us-central1
