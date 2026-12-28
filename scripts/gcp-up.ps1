@@ -60,6 +60,17 @@ try {
         throw "Requested zone does not match terraform.tfvars."
     }
 
+    # Read the deployment region from Terraform configuration.
+    if ($config -notmatch '(?m)^\s*region\s*=\s*"([^"]+)"') {
+        throw "Region not found in terraform.tfvars."
+    }
+
+    $region = $Matches[1]
+
+    if ($Zone -notmatch ("^" + [regex]::Escape($region) + "-[a-z]$")) {
+        throw "Zone does not belong to the configured region."
+    }
+
     # 3. Initialize Terraform with shared S3 state.
     terraform "-chdir=$tf" init -input=false `
         "-backend-config=bucket=$Bucket" `
@@ -114,6 +125,7 @@ try {
         -f charts/cloudcart/values-gcp.yaml `
         -f $SecretsFile `
         --set orders.readOnly=true `
+        --set "cloud.region=$region" `
         --wait --timeout 10m
 
     if ($LASTEXITCODE -ne 0) {

@@ -112,6 +112,26 @@ try {
 
         if ($namespace) {
 
+            # Identify CloudCart application disks before removing PVCs.
+            $pvJson = kubectl --context $context get pv -o json
+
+            if ($LASTEXITCODE -ne 0) {
+                throw "Unable to inspect persistent volumes."
+            }
+
+            $pvcDiskNames = @(
+                ($pvJson | ConvertFrom-Json).items |
+                Where-Object { $_.spec.claimRef.namespace -eq "cloudcart" } |
+                ForEach-Object {
+                    if ($_.spec.csi.driver -eq "pd.csi.storage.gke.io") {
+                        ($_.spec.csi.volumeHandle -split "/")[-1]
+                    }
+                    elseif ($_.spec.gcePersistentDisk.pdName) {
+                        $_.spec.gcePersistentDisk.pdName
+                    }
+                }
+            )
+
             # 6. Delete the public LoadBalancer service.
             Write-Host "Removing CloudCart LoadBalancer..."
 
@@ -151,6 +171,40 @@ try {
             if ($LASTEXITCODE -ne 0) {
                 throw "Persistent volume cleanup failed."
             }
+
+            # Wait for application disks to disappear before deleting GKE.
+            if ($pvcDiskNames.Count -gt 0) {
+                Write-Host "Waiting up to 60 seconds for application disk cleanup..."
+                $timer = [System.Diagnostics.Stopwatch]::StartNew()
+
+                do {
+                    $diskJson = gcloud.cmd compute disks list `
+                        --project $project --format=json
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Unable to verify application disk cleanup."
+                    }
+
+                    $remainingDisks = @(
+                        ($diskJson | ConvertFrom-Json) |
+                        Where-Object { $_.name -in $pvcDiskNames }
+                    )
+
+                    if ($remainingDisks.Count -eq 0) {
+                        Write-Host "Application disks removed."
+                        break
+                    }
+
+                    $secondsLeft = 60 - $timer.Elapsed.TotalSeconds
+                    if ($secondsLeft -le 0) { break }
+
+                    Start-Sleep -Milliseconds ([int][Math]::Min(5000, $secondsLeft * 1000))
+                } while ($timer.Elapsed.TotalSeconds -lt 60)
+
+                if ($remainingDisks.Count -gt 0) {
+                    Write-Warning "Disk cleanup wait expired. Final verification will check for leftovers."
+                }
+            }
         }
     }
     else {
@@ -169,41 +223,43 @@ try {
         throw "Terraform destroy failed."
     }
 
-    # 10. Inspect remaining resources.
-    Write-Host "Checking remaining GKE clusters..."
+    # 10. Inspect remaining resources in the dedicated CloudCart project.
+    $checks = @(
+        @{ Label = "GKE clusters"; Args = @("container", "clusters", "list") }
+        @{ Label = "Compute Engine instances"; Args = @("compute", "instances", "list") }
+        @{ Label = "Compute Engine disks"; Args = @("compute", "disks", "list") }
+        @{ Label = "Forwarding rules"; Args = @("compute", "forwarding-rules", "list") }
+        @{ Label = "Reserved IP addresses"; Args = @("compute", "addresses", "list") }
+    )
 
-    gcloud.cmd container clusters list --project $project
+    $leftovers = $false
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "Cluster verification failed."
+    foreach ($check in $checks) {
+        Write-Host "Checking remaining $($check.Label)..."
+
+        $gcloudArgs = $check.Args
+        $result = gcloud.cmd @gcloudArgs --project $project --format=json
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "$($check.Label) verification failed."
+        }
+
+        $remaining = @(($result | ConvertFrom-Json) | Where-Object { $_ })
+
+        Write-Host "$($check.Label): $($remaining.Count) remaining"
+
+        if ($remaining.Count -gt 0) {
+            $remaining | Select-Object name, location, zone, region, status |
+                Format-Table -AutoSize | Out-Host
+            $leftovers = $true
+        }
     }
 
-    Write-Host "Checking remaining Compute Engine disks..."
-
-    gcloud.cmd compute disks list --project $project
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Disk verification failed."
+    if ($leftovers) {
+        throw "Cleanup incomplete: resources remain in the CloudCart project."
     }
 
-    Write-Host "Checking remaining forwarding rules..."
-
-    gcloud.cmd compute forwarding-rules list --project $project
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Forwarding rule verification failed."
-    }
-
-    Write-Host "Checking remaining reserved IP addresses..."
-
-    gcloud.cmd compute addresses list --project $project
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "IP address verification failed."
-    }
-
-    Write-Host "Review the resource listings for leftovers."
-    Write-Host "GKE destroy completed. Budget preserved."
+    Write-Host "GKE destroy completed. No listed resources remain. Budget preserved."
 
     exit 0
 }
