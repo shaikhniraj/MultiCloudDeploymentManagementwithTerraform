@@ -1,0 +1,18 @@
+# Azure deployment configuration for CloudCart
+
+web:
+  replicas: 1
+
+catalog:
+  replicas: 1
+
+orders:
+  replicas: 1
+  readOnly: true
+
+worker:
+  replicas: 1
+
+cloud:
+  name: azure
+  region: southindia
