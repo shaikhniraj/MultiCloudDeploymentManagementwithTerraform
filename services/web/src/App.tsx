@@ -1,10 +1,14 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError, formatMoney, Info, newKey, Order, Product } from "./api";
 
 type View = { name: "shop" } | { name: "cart" } | { name: "orders" } | { name: "order"; id: string };
 type Cart = Record<number, { product: Product; quantity: number }>;
 
 const MAX_QTY = 10;
+
+// Names for the "Served by" bar. An unknown cloud is shown as it is.
+const CLOUD_NAMES: Record<string, string> = { aws: "AWS", azure: "Azure", gcp: "Google Cloud", local: "your computer" };
+const cloudName = (cloud: string) => CLOUD_NAMES[cloud] ?? cloud;
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -26,13 +30,29 @@ function save(key: string, value: unknown) {
 export default function App() {
   const [view, setView] = useState<View>({ name: "shop" });
   const [cart, setCart] = useState<Cart>(() => load("cloudcart.cart", {}));
-  const [info, setInfo] = useState<Info | null>(null);
+  const [info, setInfo] = useState<Info | null>(null); // last answer; kept while no cloud answers
+  const [online, setOnline] = useState(false);
+  const [switched, setSwitched] = useState("");
+  const lastCloud = useRef("");
 
   useEffect(() => save("cloudcart.cart", cart), [cart]);
 
-  // Refresh "which cloud is serving me" regularly, so a failover shows up in the footer.
+  // Refresh "which cloud is serving me" regularly, so a failover shows up in the bar at the top.
   useEffect(() => {
-    const refresh = () => api.info().then(setInfo).catch(() => setInfo(null));
+    const refresh = () =>
+      api
+        .info()
+        .then((now) => {
+          const before = lastCloud.current;
+          if (before && before !== now.cloud) {
+            const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            setSwitched(`Switched from ${cloudName(before)} to ${cloudName(now.cloud)} at ${time}.`);
+          }
+          lastCloud.current = now.cloud;
+          setInfo(now);
+          setOnline(true);
+        })
+        .catch(() => setOnline(false));
     refresh();
     const timer = setInterval(refresh, 10_000);
     return () => clearInterval(timer);
@@ -56,6 +76,16 @@ export default function App() {
 
   return (
     <div className="app">
+      <div className={`cloudbar ${!info ? "" : online ? info.cloud : "offline"}`} role="status">
+        {!info && "Connecting…"}
+        {info && online && (
+          <>
+            Served by <strong>{cloudName(info.cloud)}</strong> · {info.region}
+          </>
+        )}
+        {info && !online && `Reconnecting… last served by ${cloudName(info.cloud)}`}
+      </div>
+
       <header className="topbar">
         <button className="brand" onClick={() => setView({ name: "shop" })}>
           🛒 CloudCart
@@ -72,6 +102,13 @@ export default function App() {
           </button>
         </nav>
       </header>
+
+      {switched && (
+        <div className="switched" role="status">
+          {switched}{" "}
+          <button onClick={() => setSwitched("")}>Dismiss</button>
+        </div>
+      )}
 
       {info?.read_only && (
         <div className="banner">
@@ -97,7 +134,7 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        {info ? (
+        {info && online ? (
           <>
             Served from <strong>{info.cloud}</strong> · {info.region} · v{info.version}
           </>
