@@ -1,6 +1,6 @@
 # Runbook: DNS failover
 
-Owner: Niraj Shaikh. Last tested: not tested yet.
+Owner: Niraj Shaikh. Last tested: 23 December 2026, AWS to Azure and back.
 
 ## How it works
 
@@ -118,12 +118,24 @@ kubectl --context cloudcart-azure -n cloudcart scale deploy catalog-service --re
 
 | Test | Date | Time | Result |
 |---|---|---|---|
-| AWS to Azure | | | not tested yet |
+| AWS to Azure | 23 Dec 2026 | about 2 to 3 minutes (estimated) | passed |
 | AWS and Azure down, Google Cloud answers | | | not tested yet |
-| Back to AWS after the repair | | | not tested yet |
+| Back to AWS after the repair | 23 Dec 2026 | about 2 to 3 minutes until AWS was healthy | passed |
 | Full takeover with restore | | | not tested yet |
 
-Expected for the first test: 2 to 3 minutes.
+How the test on 23 December was done: we stopped the catalogue service on AWS by hand with `kubectl`,
+not with `failover-test.ps1`. Azure ran in `southindia` as a read-only standby.
+
+| Time | What happened |
+|---|---|
+| 11:59:51 | Catalogue service stopped on AWS |
+| between 12:01 and 12:02 | Route 53 marked AWS as unhealthy; customers then moved to Azure |
+| 12:06:40 | Catalogue service started again on AWS |
+| about 12:09 | AWS healthy again; customers went back to AWS |
+
+We did not note the exact moment when customers reached Azure, so that time is an estimate. Note it in the next test.
+
+Not tested yet: the hold and release of AWS, and `failover-test.ps1`.
 
 ## Known limits
 
