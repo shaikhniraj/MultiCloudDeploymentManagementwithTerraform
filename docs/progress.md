@@ -1,6 +1,6 @@
 # CloudCart: Multi-Cloud Deployment and Management with Terraform
 
-Progress review, 22 December 2026.
+Progress review, 28 December 2026.
 
 ## 1. The project in one minute
 
@@ -34,17 +34,17 @@ flowchart LR
 | AWS network (VPC, 2 public subnets) | Done |
 | Helm chart (tested on k3s and in CI with a smoke test) | Done, 21 Dec |
 | EKS cluster with a permanent Postgres disk | Done, 21 Dec: 11 smoke-test checks passed, destroyed clean |
-| AKS cluster (Azure) | In review: pull request 24 |
-| GKE cluster (Google Cloud) | To do |
-| DNS failover (Route 53) | Built, 22 Dec: works with AWS. Switching to another cloud is not tested yet (first test: 23 Dec) |
+| AKS cluster (Azure) | Done, 28 Dec: ran as the read-only standby in the 23 Dec failover test |
+| GKE cluster (Google Cloud) | In review: pull request 27 |
+| DNS failover (Route 53) | Done, 23 Dec: AWS to Azure and back passed. Switching to Google Cloud is not tested yet |
 | Backups to three clouds and restore test | To do |
 | Grafana dashboards and Slack alerts | To do |
 | Runbooks | DNS failover done, others to do |
-| Architecture decisions | To do |
+| Architecture decisions | First four done |
 
-In short: the foundation, the Helm chart and the AWS cluster are done, and the DNS
-failover is built. The other two clouds, a real failover test, backups and monitoring
-are still ahead.
+In short: the foundation, the Helm chart, the AWS and Azure clusters and the DNS failover
+between them are done. Google Cloud is in review. The failover to Google Cloud, backups
+and monitoring are still ahead.
 
 ## 4. How it works today
 
@@ -59,12 +59,14 @@ Infrastructure:
 
 - `infra/live/bootstrap`: state bucket (versioned, encrypted, not public) and budget.
 - `infra/live/aws`: the VPC and the EKS cluster.
+- `infra/live/azure`: the network, the AKS cluster and the budget.
 - `infra/live/dns`: the `cloudcarts.shop` zone, the health checks and the failover records.
   See the [failover runbook](runbooks/failover.md).
 
-The state of `aws` and `dns` is stored in the bucket, with locking. `scripts/aws-up.ps1`
+The state of `aws`, `azure` and `dns` is stored in the bucket, with locking. `scripts/aws-up.ps1`
 creates the cluster, installs the app and updates the DNS. `scripts/aws-down.ps1` removes
-the cluster.
+the cluster. `scripts/azure-up.ps1` and `scripts/azure-down.ps1` do the same for Azure, but
+the DNS is updated separately with `scripts/dns-update.ps1`.
 
 ## 5. Demo steps
 
@@ -103,5 +105,8 @@ private subnets.
 
 **What is an SBOM?** A list of every package inside an image.
 
-**What is next?** The first real failover test from AWS to Azure, then the Google Cloud
-cluster, backups and monitoring.
+**Has failover been tested?** Yes, on 23 December. We stopped a service on AWS, the site moved
+to Azure, and it went back to AWS after the repair.
+
+**What is next?** The Google Cloud cluster and its failover test, then backups and
+monitoring.
