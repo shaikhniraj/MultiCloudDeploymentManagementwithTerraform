@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and edit.
+# terraform.tfvars is ignored by Git.
+alert_email   = "you@example.com"
+budget_amount = 2700
+# Do not change the region while a cluster is running: Terraform would destroy the
+# cluster and its data, then build a new one. Run azure-down.ps1 first.
+location = "centralindia" # any Azure region that has capacity

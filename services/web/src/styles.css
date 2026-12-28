@@ -60,6 +60,20 @@ nav button.active, nav button:hover { color: var(--text); background: var(--bg);
   background: var(--accent); color: var(--accent-text); font-size: 0.75rem; line-height: 20px; text-align: center;
 }
 
+/* Which cloud is serving the page: one colour per cloud. */
+.cloudbar { padding: 6px 16px; text-align: center; font-size: 0.9rem; background: #5b6472; color: #ffffff; }
+.cloudbar.aws { background: #ff9900; color: #1c2330; }
+.cloudbar.azure { background: #0067b8; }
+.cloudbar.gcp { background: #188038; }
+.cloudbar.offline { background: #b42318; }
+
+.switched {
+  padding: 10px 16px; text-align: center; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.switched button {
+  border: 1px solid var(--border); background: none; color: var(--text); padding: 2px 10px; border-radius: 6px;
+}
+
 .banner { background: var(--warn-bg); color: var(--warn); padding: 10px 16px; text-align: center; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
