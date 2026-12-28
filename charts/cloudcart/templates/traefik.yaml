@@ -41,6 +41,14 @@ data:
         web:
           loadBalancer:
             servers: [{ url: "http://web:80" }]
+    {{- if (.Values.traefik.tls).enabled }}
+    tls:
+      stores:
+        default:
+          defaultCertificate:         # from the Kubernetes secret mounted below
+            certFile: /certs/tls.crt
+            keyFile: /certs/tls.key
+    {{- end }}
 
 
 ---
@@ -67,6 +75,10 @@ spec:
           image: traefik:v3.3
           args:
             - --entrypoints.web.address=:8000 # listen here( above 1024 so no root needed)
+            {{- if (.Values.traefik.tls).enabled }}
+            - --entrypoints.websecure.address=:8443 # HTTPS; HTTP stays open for the health checks
+            - --entrypoints.websecure.http.tls=true # use the certificate for every route
+            {{- end }}
             - --providers.file.filename=/etc/traefik/dynamic.yaml # the routing rules from the ConfigMap
             - --ping=true # health endpoint
             - --accesslog.format=json # in JSON format
@@ -74,6 +86,10 @@ spec:
           ports:
             - name: web
               containerPort: 8000 # traffic from users
+            {{- if (.Values.traefik.tls).enabled }}
+            - name: websecure
+              containerPort: 8443
+            {{- end }}
           readinessProbe:                    # send traffic only when this passes
             httpGet:
               path: /ping                    # Traefik answers on its own port 8080
@@ -85,6 +101,11 @@ spec:
           volumeMounts:
             - name: config                   # the routing rules appear as a file here
               mountPath: /etc/traefik
+            {{- if (.Values.traefik.tls).enabled }}
+            - name: certs
+              mountPath: /certs
+              readOnly: true
+            {{- end }}
           resources:
             requests:
               cpu: 10m
@@ -95,6 +116,11 @@ spec:
         - name: config
           configMap:
             name: traefik-config
+        {{- if (.Values.traefik.tls).enabled }}
+        - name: certs
+          secret:
+            secretName: cloudcart-tls          # created by scripts/tls-install.ps1
+        {{- end }}
 ---
 # Service: the public entry point. On a cloud this creates ONE load balancer.
 apiVersion: v1
@@ -106,6 +132,12 @@ spec:
   selector:
     app: traefik
   ports:
-    - port: 80                               # what users connect to
+    - name: web
+      port: 80                               # what users connect to
       targetPort: web                        # the "web" port above (8000)
+    {{- if (.Values.traefik.tls).enabled }}
+    - name: websecure
+      port: 443
+      targetPort: websecure                  # the "websecure" port above (8443)
+    {{- end }}
 

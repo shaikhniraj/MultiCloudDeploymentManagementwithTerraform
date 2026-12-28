@@ -24,6 +24,8 @@ Capstone_*.docx
 rclone.conf
 kubeconfig*
 *.pem
+*.key
+certs/
 tfplan
 local/vault/secrets.json
 local-backups/

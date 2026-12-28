@@ -140,7 +140,7 @@ Not tested yet: the hold and release of AWS, and `failover-test.ps1`.
 ## Known limits
 
 - DNS is a single provider. If Route 53 changes are unavailable, the hold cannot be set.
-- There is no HTTPS yet.
+- HTTPS is off until you turn it on in each cluster: see [https.md](https.md). HTTP always stays open.
 - Some resolvers keep an old answer longer than 60 seconds.
 - A standby can lose up to 15 minutes of orders, the time between two backups.
 - Orders placed on a standby are not copied back to AWS automatically.
