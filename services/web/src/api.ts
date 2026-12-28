@@ -58,7 +58,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  info: () => request<Info>("/api/info"),
+  // Give up after 5 seconds, so a cloud that hangs counts as "no answer".
+  info: () => request<Info>("/api/info", { signal: AbortSignal.timeout(5000) }),
   products: (q: string, category: string) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
