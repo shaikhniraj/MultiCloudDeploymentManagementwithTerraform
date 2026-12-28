@@ -146,6 +146,18 @@ jobs:
           kubectl port-forward -n cloudcart svc/traefik 8080:80 &
           for i in $(seq 1 30); do curl -fs -o /dev/null http://localhost:8080/api/info && break; sleep 1; done  # wait until it answers
           python scripts/smoke_test.py http://localhost:8080
+      - name: Turn on HTTPS and test it   # throwaway certificate, made here
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=app.cloudcarts.shop" \
+            -addext "subjectAltName=DNS:app.cloudcarts.shop" -keyout tls.key -out tls.crt
+          kubectl create secret tls cloudcart-tls -n cloudcart --cert=tls.crt --key=tls.key
+          helm upgrade cc charts/cloudcart -n cloudcart --reuse-values \
+            --set traefik.tls.enabled=true --wait --timeout 5m
+          kubectl port-forward -n cloudcart svc/traefik 8443:443 8081:80 &
+          # --cacert proves that Traefik serves OUR certificate, not its built-in one
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors --cacert tls.crt \
+            --resolve app.cloudcarts.shop:8443:127.0.0.1 https://app.cloudcarts.shop:8443/api/info
+          curl -fsS http://localhost:8081/api/info   # HTTP must stay open for the health checks
       - name: Show cluster state if something failed
         if: failure()  # runs only when an earlier step failed
         run: |
