@@ -47,6 +47,7 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 az aks get-credentials `
     --resource-group cloudcart-azure-rg `
     --name cloudcart-azure `
+    --context $Context `
     --overwrite-existing
 
 if ($LASTEXITCODE -ne 0) { exit 1 }
