@@ -1,7 +1,90 @@
 # CloudCart: multi-cloud Kubernetes platform
 
-CloudCart is a small online store built as real microservices. The plan is to run it on AWS EKS, Azure AKS and Google GKE with Terraform; see [PROJECT_PLAN.md](PROJECT_PLAN.md).
-This README covers **step 1: running the whole app on your laptop with Docker**.
+CloudCart is a small online store built as microservices. It runs on **AWS (EKS), Azure (AKS) and
+Google Cloud (GKE)**, all created with Terraform. If AWS fails, customers move to another cloud
+automatically.
+
+## How it works on three clouds
+
+```mermaid
+flowchart TD
+    C[Customer] --> D[app.cloudcarts.shop<br/>Route 53 health checks]
+    D -->|normal| A[AWS EKS<br/>takes orders]
+    D -.->|AWS is down| Z[Azure AKS<br/>read-only standby]
+    D -.->|AWS and Azure are down| G[Google Cloud GKE<br/>read-only standby]
+```
+
+- **AWS serves everyone.** Azure and Google Cloud stand by. Customers can browse there, but not order,
+  until a person allows it.
+- **Route 53 checks each cloud every 30 seconds.** After 3 failures it sends customers to the next one.
+- **One Helm chart** installs the same app on every cloud. The website footer shows which cloud answers.
+- **Clusters run only when needed.** Scripts create and delete them, to save money.
+
+## Status on 29 December 2026
+
+| Part | Status |
+|---|---|
+| App, Helm chart, and CI with tests and security scans | Done |
+| AWS, Azure and Google Cloud clusters | Built and tested |
+| Failover from AWS to Azure, and back | Passed on 23 December |
+| Failover from AWS to Google Cloud, and back | Passed on 29 December |
+| HTTPS | Built and tested in CI, not yet on a cloud cluster |
+| Backups to three clouds, and a restore test | Not finished |
+| Grafana dashboards and Slack alerts | Not finished |
+
+Until the backups work, the standbys show their own sample products, not the data from AWS.
+
+## Documents
+
+| Document | What it covers |
+|---|---|
+| [Failover runbook](docs/runbooks/failover.md) | What to do when AWS is down, and the measured times |
+| [HTTPS runbook](docs/runbooks/https.md) | How to turn on HTTPS |
+| [Cost report](docs/cost.md) | What the project costs |
+| [Progress](docs/progress.md) | What is done, and how to give the demo |
+| Decisions | [Active-passive](docs/adr/0001-active-passive.md), [DNS failover](docs/adr/0002-route53-failover.md), [network and nodes](docs/adr/0003-public-subnets-spot-nodes.md), [database](docs/adr/0004-postgres-in-kubernetes.md) |
+| [Team guides](docs/guides/README.md) | How each part was built |
+| [Original plan](PROJECT_PLAN.md) | The first design; some details changed later |
+
+## Team
+
+| Area | Owner |
+|---|---|
+| Helm chart, CI/CD, AWS, DNS failover | `shaikhniraj` |
+| Azure | `sachindew077-byte` |
+| Google Cloud | `mahidev0` |
+| Backups, monitoring | `brainstorm8mueen` |
+
+## Run it on AWS
+
+You need Terraform, the AWS CLI, `kubectl` and Helm, and access to the [Terraform state](docs/state-access.md).
+The database passwords go in `secrets.aws.local.yaml`, which Git ignores. The
+[AWS guide](docs/guides/niraj.md) explains the setup.
+
+Create the cluster, install the app and update the DNS (about 20 minutes):
+
+```powershell
+.\scripts\aws-up.ps1
+```
+
+Check the app. This places a test order:
+
+```powershell
+python scripts/smoke_test.py http://app.cloudcarts.shop
+```
+
+**Always delete the cluster when you stop**, because it costs money every hour:
+
+```powershell
+.\scripts\aws-down.ps1
+```
+
+The other clouds have their own start and stop scripts: see the [Azure guide](docs/guides/azure.md) and
+the [Google Cloud guide](docs/guides/gcp.md).
+
+## Run it on your laptop
+
+This is the easiest way to try CloudCart. It uses Docker and costs nothing.
 
 ```
 Browser ──► Traefik :8080 ─┬─ /              ► web (React, nginx non-root)
@@ -13,7 +96,7 @@ Browser ──► Traefik :8080 ─┬─ /              ► web (React, nginx n
 All Python services ──► OpenTelemetry traces ──► Jaeger :16686
 ```
 
-## Run it
+### Start it
 
 You need Docker Desktop (about 2 GB of free memory).
 
@@ -43,7 +126,7 @@ Stop the stack. The `-v` flag also deletes the database:
 docker compose down -v
 ```
 
-## Things to try (and show in interviews)
+### Things to try
 
 | Try this | What you'll see | Pattern |
 |---|---|---|
@@ -58,7 +141,7 @@ docker compose down -v
 
 Set chaos options back with `docker compose up -d` (they default to off). You can also copy `.env.example` to `.env` to change them.
 
-## Run the unit tests
+### Run the unit tests
 
 Each service's tests run inside its Docker build:
 
@@ -98,7 +181,12 @@ services/
   orders-service/    FastAPI, idempotency, outbox relay, read-only guard, tests
   order-worker/      NATS JetStream pull consumer, retries, DLQ, tests
   web/               React + Vite + TypeScript, served by nginx-unprivileged
+charts/cloudcart/    Helm chart, used on all clouds
+infra/live/          Terraform for each cloud, the DNS and the certificate
+infra/modules/       reusable Terraform modules
+docs/                runbooks, decisions, guides and reports
 local/               Traefik routes and Postgres init script for docker-compose
+scripts/             start, stop, DNS and HTTPS scripts
 scripts/smoke_test.py  end-to-end test (works against local or any cloud URL)
 docker-compose.yml
 ```
