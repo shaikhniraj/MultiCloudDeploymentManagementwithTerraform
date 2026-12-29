@@ -1,6 +1,6 @@
 # Runbook: DNS failover
 
-Owner: Niraj Shaikh. Last tested: 23 December 2026, AWS to Azure and back.
+Owner: Niraj Shaikh. Last tested: 29 December 2026, AWS to Google Cloud and back.
 
 ## How it works
 
@@ -119,11 +119,14 @@ kubectl --context cloudcart-azure -n cloudcart scale deploy catalog-service --re
 | Test | Date | Time | Result |
 |---|---|---|---|
 | AWS to Azure | 23 Dec 2026 | about 2 to 3 minutes (estimated) | passed |
-| AWS and Azure down, Google Cloud answers | | | not tested yet |
+| AWS and Azure down, Google Cloud answers | 29 Dec 2026 | about 2 to 3 minutes (estimated) | passed |
 | Back to AWS after the repair | 23 Dec 2026 | about 2 to 3 minutes until AWS was healthy | passed |
+| Back to AWS after the repair | 29 Dec 2026 | about 3 to 4 minutes until AWS was healthy | passed |
 | Full takeover with restore | | | not tested yet |
 
-How the test on 23 December was done: we stopped the catalogue service on AWS by hand with `kubectl`,
+### 23 December: AWS to Azure
+
+How the test was done: we stopped the catalogue service on AWS by hand with `kubectl`,
 not with `failover-test.ps1`. Azure ran in `southindia` as a read-only standby.
 
 | Time | What happened |
@@ -133,9 +136,45 @@ not with `failover-test.ps1`. Azure ran in `southindia` as a read-only standby.
 | 12:06:40 | Catalogue service started again on AWS |
 | about 12:09 | AWS healthy again; customers went back to AWS |
 
-We did not note the exact moment when customers reached Azure, so that time is an estimate. Note it in the next test.
+We did not note the exact moment when customers reached Azure, so that time is an estimate.
+
+### 29 December: AWS to Google Cloud
+
+How the test was done: the Azure cluster was already deleted, so its health check was failing. We then
+stopped the catalogue service on AWS by hand with `kubectl`. Google Cloud ran in `us-central1` as a
+read-only standby.
+
+| Time | What happened |
+|---|---|
+| 19:34:00 | Catalogue service stopped on AWS |
+| between 19:35 and 19:36 | Route 53 marked AWS as unhealthy; customers then moved to Google Cloud |
+| 19:40:59 | Catalogue service started again on AWS |
+| between 19:44 and 19:45 | AWS healthy again; customers went back to AWS |
+
+The moment when customers reached Google Cloud is also an estimate.
 
 Not tested yet: the hold and release of AWS, and `failover-test.ps1`.
+
+## A problem we met: the database did not start
+
+On 29 December, AWS took back one Spot node while `aws-up.ps1` was installing the app. The new node
+started in another zone. An AWS disk cannot move between zones, so the database pod stayed `Pending`
+and the script waited.
+
+The database was new and empty, so we deleted its disk and its pod. Kubernetes made a new disk in the
+right zone and the script finished:
+
+```powershell
+kubectl --context cloudcart-aws -n cloudcart delete pvc data-postgres-0
+kubectl --context cloudcart-aws -n cloudcart delete pod postgres-0
+```
+
+**This deletes all data in the database.** Do it only on a new cluster. To avoid the problem, for example
+before a demo, use nodes that AWS does not take back:
+
+```powershell
+.\scripts\aws-up.ps1 -CapacityType ON_DEMAND
+```
 
 ## Known limits
 

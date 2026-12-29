@@ -1,6 +1,6 @@
 # CloudCart: Multi-Cloud Deployment and Management with Terraform
 
-Progress review, 28 December 2026.
+Progress review, 29 December 2026.
 
 ## 1. The project in one minute
 
@@ -36,14 +36,14 @@ flowchart LR
 | EKS cluster with a permanent Postgres disk | Done, 21 Dec: 11 smoke-test checks passed, destroyed clean |
 | AKS cluster (Azure) | Done, 28 Dec: ran as the read-only standby in the 23 Dec failover test |
 | GKE cluster (Google Cloud) | In review: pull request 27 |
-| DNS failover (Route 53) | Done, 23 Dec: AWS to Azure and back passed. Switching to Google Cloud is not tested yet |
+| DNS failover (Route 53) | Done: AWS to Azure and back passed on 23 Dec, AWS to Google Cloud and back on 29 Dec |
 | Backups to three clouds and restore test | To do |
 | Grafana dashboards and Slack alerts | To do |
 | Runbooks | DNS failover done, others to do |
 | Architecture decisions | First four done |
 
 In short: the foundation, the Helm chart, the AWS and Azure clusters and the DNS failover
-between them are done. Google Cloud is in review. The failover to Google Cloud, backups
+between them are done. The failover to Google Cloud is tested too, and its code is in review. Backups
 and monitoring are still ahead.
 
 ## 4. How it works today
@@ -106,7 +106,7 @@ private subnets.
 **What is an SBOM?** A list of every package inside an image.
 
 **Has failover been tested?** Yes, on 23 December. We stopped a service on AWS, the site moved
-to Azure, and it went back to AWS after the repair.
+to Azure, and it went back to AWS after the repair. On 29 December we did the same with Google
+Cloud, while Azure was off.
 
-**What is next?** The Google Cloud cluster and its failover test, then backups and
-monitoring.
+**What is next?** Merging the Google Cloud code, then backups and monitoring.
