@@ -2,7 +2,8 @@
 
 **Owner:** Mohini Kashyap (@mahidev0)
 **Branch:** feat/gcp-gke
-**Date:** 26 December 2026
+**Created:** 26 December 2026
+**Last updated:** 29 December 2026
 **Environment:** Google Cloud Platform (GCP)
 
 ## 1. Overview
@@ -222,9 +223,7 @@ Backups must be managed separately from the GKE module.
 Before destroying an environment containing important data,
 verify that the required backup exists and can be restored.
 
-Cross-cloud database restore and coordinated DNS failover
-testing are pending and must not be considered complete
-until tested with the team.
+Coordinated AWS-GCP DNS failover and failback were successfully tested on 29 December 2026. Cross-cloud database backup and restore testing remains pending with the Operations team.
 
 ## 10. Stop and destroy the environment
 
@@ -248,9 +247,10 @@ The script:
 2. Removes the application LoadBalancer.
 3. Uninstalls the Helm release.
 4. Deletes application namespace PVCs.
-5. Destroys the GKE Terraform module.
-6. Lists remaining clusters, disks, forwarding rules
-   and reserved IP addresses.
+5. Waits up to 60 seconds for application disk cleanup, subject to API response time.
+6. Destroys the GKE Terraform module.
+7. Checks remaining clusters, compute instances, disks, forwarding rules and reserved IP addresses.
+8. Returns exit code 1 if any checked resources remain.
 
 The budget alert and separately managed backup storage
 are preserved.
@@ -362,7 +362,7 @@ Actual billed cost: pending billing report verification.
 
 ## 15. Validation results
 
-Test date: 26 December 2026.
+Historical validation results as of 26 December 2026. See section 18 for subsequent results.
 
 | Test | Result |
 |---|---|
@@ -404,3 +404,124 @@ disaster recovery test.
 - [Team project plan](../team-plan.md)
 - [DNS failover runbook](failover.md)
 - [Terraform GKE guidance](https://registry.terraform.io/providers/hashicorp/google/latest/docs/guides/using_gke_with_terraform)
+
+## 18. Follow-up validation - 28 and 29 December 2026
+
+### 18.1 Peer review improvements
+
+The GCP lifecycle scripts were updated following team review:
+
+- Wait for application persistent disk deletion before Terraform destroy.
+- Check remaining compute instances and other deployment resources.
+- Return a non-zero exit code when checked resources remain.
+- Read the deployment region from terraform.tfvars and pass it to Helm.
+- Integrate the latest main branch and updated application images.
+
+Review fixes commit: ce14422.
+
+### 18.2 Fresh deployment validation - 28 December
+
+| Test | Result |
+|---|---|
+| Fresh automated GKE provisioning | PASS - 6 resources added |
+| Helm installation | PASS |
+| Standby smoke test | 4/4 PASS |
+| Checkout in standby mode | SKIP - expected |
+| Updated cleanup script | PASS - 6 resources destroyed |
+| Checked deployment resources remaining | 0 |
+| Billing budget preservation | PASS |
+
+### 18.3 Coordinated disaster recovery test - 29 December
+
+AWS EKS was the primary environment in us-east-1.
+GCP GKE was the read-only standby environment in us-central1.
+
+A fresh GCP environment was provisioned using the automated start script.
+All four standby smoke checks passed.
+
+The AWS owner simulated a product service failure by scaling down
+the service. DNS resolution subsequently switched to GCP.
+The common application URL was retained.
+
+After AWS service restoration, DNS resolution and HTTP requests
+returned to AWS. Browser validation confirmed product catalogue
+recovery on the primary environment.
+
+| Observation time (IST) | Event |
+|---|---|
+| 19:27 | AWS application baseline verified |
+| 19:31 | GCP DNS registration confirmed |
+| 19:34 | AWS product service HTTP 503 observed |
+| 19:37 | GCP frontend reached; product recovery still pending |
+| 19:39 | GCP product catalogue recovery confirmed |
+| 19:52 | AWS product catalogue recovery confirmed in Chrome |
+
+### 18.4 Disaster recovery results
+
+| Validation | Result |
+|---|---|
+| AWS to GCP DNS failover | PASS |
+| Same application domain retained | PASS |
+| GCP cloud and region identification | PASS |
+| GCP read-only standby mode | PASS |
+| GCP product catalogue recovery | PASS |
+| GCP to AWS DNS failback | PASS |
+| HTTP 200 from AWS endpoint | PASS |
+| AWS product catalogue recovery | PASS |
+| Cross-cloud database backup and restore | Pending |
+
+Approximately five minutes elapsed between the first observed
+AWS product failure and confirmed GCP catalogue recovery.
+
+This is an observed client-side recovery interval, not a formally
+measured RTO. Exact failure and restoration timestamps must be
+correlated with the AWS owner's records.
+
+Temporary HTTP 503 responses and differences between DNS,
+HTTP and browser observations were recorded during testing.
+Zero downtime is not claimed.
+
+RPO remains unverified until database backup and restore testing
+is completed.
+
+### 18.5 Interrupted Terraform destruction recovery
+
+An unexpected laptop shutdown interrupted the final GCP cleanup.
+
+Manual cloud resource checks confirmed zero remaining GKE clusters,
+compute instances, disks, forwarding rules and reserved IP addresses.
+
+Terraform state still contained GKE module entries, and an existing
+remote state lock prevented a new execution plan.
+
+Recovery procedure:
+
+1. Verify that no local Terraform process is running.
+2. Confirm that no teammate is operating on the same remote state.
+3. Identify the stale lock from the interrupted operation.
+4. Remove only the confirmed stale lock using Terraform force-unlock.
+5. Generate a targeted destroy plan with state locking enabled.
+6. Review and destroy the four remaining resources: custom VPC,
+   subnet, node IAM binding and node service account.
+7. Verify the final Terraform state.
+
+Final state:
+
+```text
+data.google_project.this
+google_billing_budget.monthly
+```
+
+All GKE module state entries were removed.
+The billing budget remained in Terraform state.
+
+Never force-unlock an active state lock or disable locking as a
+workaround for concurrent Terraform operations.
+
+### 18.6 Current status
+
+- GCP infrastructure and lifecycle automation: validated.
+- Basic AWS-GCP failover and failback: validated.
+- GCP infrastructure cleanup and state recovery: complete.
+- Cross-cloud backup restoration and RPO validation: pending.
+- Final integration and remaining project enhancements: pending.
