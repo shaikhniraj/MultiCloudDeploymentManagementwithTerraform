@@ -39,6 +39,7 @@ Until the backups work, the standbys show their own sample products, not the dat
 | Document | What it covers |
 |---|---|
 | [Failover runbook](docs/runbooks/failover.md) | What to do when AWS is down, and the measured times |
+| [Google Cloud runbook](docs/runbooks/gcp.md) | How to run the Google Cloud standby, and its test results |
 | [HTTPS runbook](docs/runbooks/https.md) | How to turn on HTTPS |
 | [Cost report](docs/cost.md) | What the project costs |
 | [Progress](docs/progress.md) | What is done, and how to give the demo |
@@ -80,7 +81,7 @@ python scripts/smoke_test.py http://app.cloudcarts.shop
 ```
 
 The other clouds have their own start and stop scripts: see the [Azure guide](docs/guides/azure.md) and
-the [Google Cloud guide](docs/guides/gcp.md).
+the [Google Cloud runbook](docs/runbooks/gcp.md).
 
 ## Run it on your laptop
 

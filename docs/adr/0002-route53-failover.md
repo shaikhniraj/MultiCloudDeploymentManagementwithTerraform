@@ -1,6 +1,6 @@
 # ADR 2: Route 53 moves customers to a healthy cloud
 
-- Status: accepted. Tested from AWS to Azure and back on 23 December 2026. Google Cloud is not tested yet.
+- Status: accepted. Tested from AWS to Azure and back on 23 December 2026, and from AWS to Google Cloud and back on 29 December 2026.
 - Written: 22 December 2026
 - Owner: Niraj Shaikh
 
@@ -43,7 +43,7 @@ Good:
 
 Bad:
 
-- The switch is not instant. In the first test it took about 2 to 3 minutes (estimated).
+- The switch is not instant. In the test on 29 December, products loaded again after about 5 minutes.
 - Some networks and browsers keep the old address for longer.
 - Route 53 belongs to AWS, so we still depend on one provider for DNS. We accept this: AWS
   promises 100% availability for Route 53 DNS answers, and failover needs no manual DNS change.
@@ -51,6 +51,6 @@ Bad:
 
 ## Future work
 
-- Measure the exact switching time in the next test, and test the switch to Google Cloud.
-  Results are in the [failover runbook](../runbooks/failover.md).
+- Measure the switching time to the second, with a script that runs as a customer.
+  Results so far are in the [failover runbook](../runbooks/failover.md).
 - Add a second DNS provider, to remove the dependency on Route 53.
