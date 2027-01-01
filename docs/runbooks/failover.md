@@ -119,7 +119,7 @@ kubectl --context cloudcart-azure -n cloudcart scale deploy catalog-service --re
 | Test | Date | Time | Result |
 |---|---|---|---|
 | AWS to Azure | 23 Dec 2026 | about 2 to 3 minutes (estimated) | passed |
-| AWS and Azure down, Google Cloud answers | 29 Dec 2026 | about 2 to 3 minutes (estimated) | passed |
+| AWS and Azure down, Google Cloud answers | 29 Dec 2026 | about 3 minutes for the site, about 5 minutes for the products | passed |
 | Back to AWS after the repair | 23 Dec 2026 | about 2 to 3 minutes until AWS was healthy | passed |
 | Back to AWS after the repair | 29 Dec 2026 | about 3 to 4 minutes until AWS was healthy | passed |
 | Full takeover with restore | | | not tested yet |
@@ -142,16 +142,21 @@ We did not note the exact moment when customers reached Azure, so that time is a
 
 How the test was done: the Azure cluster was already deleted, so its health check was failing. We then
 stopped the catalogue service on AWS by hand with `kubectl`. Google Cloud ran in `us-central1` as a
-read-only standby.
+read-only standby. Mahi watched the site as a customer.
 
 | Time | What happened |
 |---|---|
 | 19:34:00 | Catalogue service stopped on AWS |
-| between 19:35 and 19:36 | Route 53 marked AWS as unhealthy; customers then moved to Google Cloud |
+| between 19:35 and 19:36 | Route 53 marked AWS as unhealthy |
+| 19:37 | Site reached on Google Cloud, but the products did not load yet |
+| 19:39 | Products load on Google Cloud |
 | 19:40:59 | Catalogue service started again on AWS |
-| between 19:44 and 19:45 | AWS healthy again; customers went back to AWS |
+| between 19:44 and 19:45 | AWS healthy again |
+| 19:52 | Products confirmed on AWS in Chrome |
 
-The moment when customers reached Google Cloud is also an estimate.
+The 19:37, 19:39 and 19:52 times are when we saw the change, to the nearest minute. It may have happened
+a little earlier. Customers saw errors until the products loaded, so there was downtime. More details are
+in the [Google Cloud runbook](gcp.md).
 
 Not tested yet: the hold and release of AWS, and `failover-test.ps1`.
 

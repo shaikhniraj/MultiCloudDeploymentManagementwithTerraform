@@ -35,16 +35,15 @@ flowchart LR
 | Helm chart (tested on k3s and in CI with a smoke test) | Done, 21 Dec |
 | EKS cluster with a permanent Postgres disk | Done, 21 Dec: 11 smoke-test checks passed, destroyed clean |
 | AKS cluster (Azure) | Done, 28 Dec: ran as the read-only standby in the 23 Dec failover test |
-| GKE cluster (Google Cloud) | In review: pull request 27 |
+| GKE cluster (Google Cloud) | Done, 29 Dec: ran as the read-only standby in the failover test |
 | DNS failover (Route 53) | Done: AWS to Azure and back passed on 23 Dec, AWS to Google Cloud and back on 29 Dec |
 | Backups to three clouds and restore test | To do |
 | Grafana dashboards and Slack alerts | To do |
 | Runbooks | DNS failover done, others to do |
 | Architecture decisions | First four done |
 
-In short: the foundation, the Helm chart, the AWS and Azure clusters and the DNS failover
-between them are done. The failover to Google Cloud is tested too, and its code is in review. Backups
-and monitoring are still ahead.
+In short: the foundation, the Helm chart, the three clusters and the DNS failover between them
+are done. Backups and monitoring are still ahead.
 
 ## 4. How it works today
 
@@ -60,12 +59,13 @@ Infrastructure:
 - `infra/live/bootstrap`: state bucket (versioned, encrypted, not public) and budget.
 - `infra/live/aws`: the VPC and the EKS cluster.
 - `infra/live/azure`: the network, the AKS cluster and the budget.
+- `infra/live/gcp`: the network, the GKE cluster and the budget.
 - `infra/live/dns`: the `cloudcarts.shop` zone, the health checks and the failover records.
   See the [failover runbook](runbooks/failover.md).
 
-The state of `aws`, `azure` and `dns` is stored in the bucket, with locking. `scripts/aws-up.ps1`
+The state of `aws`, `azure`, `gcp` and `dns` is stored in the bucket, with locking. `scripts/aws-up.ps1`
 creates the cluster, installs the app and updates the DNS. `scripts/aws-down.ps1` removes
-the cluster. `scripts/azure-up.ps1` and `scripts/azure-down.ps1` do the same for Azure, but
+the cluster. The `azure` and `gcp` scripts do the same for the other clouds, but
 the DNS is updated separately with `scripts/dns-update.ps1`.
 
 ## 5. Demo steps
@@ -109,4 +109,4 @@ private subnets.
 to Azure, and it went back to AWS after the repair. On 29 December we did the same with Google
 Cloud, while Azure was off.
 
-**What is next?** Merging the Google Cloud code, then backups and monitoring.
+**What is next?** Backups with a restore test, then monitoring.
